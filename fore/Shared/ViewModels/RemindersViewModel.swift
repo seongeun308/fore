@@ -42,6 +42,16 @@ final class RemindersViewModel {
         }
     }
 
+    /// 현재 표시 중인 미리알림 총 개수
+    var totalFilteredCount: Int {
+        filteredRemindersByList.values.reduce(0) { $0 + $1.count }
+    }
+
+    /// 특정 목록의 표시 중인 미리알림 개수
+    func count(for list: ReminderList) -> Int {
+        filteredRemindersByList[list.id]?.count ?? 0
+    }
+
     /// 현재 선택된 목록 (nil이면 첫 번째 목록)
     var targetList: ReminderList? {
         if let id = selectedListID {

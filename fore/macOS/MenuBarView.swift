@@ -11,16 +11,28 @@ import SwiftUI
 /// 메뉴바 팝오버의 루트 뷰
 struct MenuBarView: View {
     @Environment(RemindersViewModel.self) private var viewModel
+    @State private var isDropdownOpen = false
+    @State private var isHeaderHovered = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerView
-            Divider()
-            contentView
-            Divider()
-            footerView
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                headerView
+                Divider()
+                contentView
+                Divider()
+                footerView
+            }
+            .frame(width: 320)
+
+            if isDropdownOpen {
+                dropdownView
+                    .padding(.top, headerHeight)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .frame(width: 320)
+        .animation(.easeInOut(duration: 0.15), value: isDropdownOpen)
         .task { await viewModel.initialize() }
         .alert(
             "오류",
@@ -35,24 +47,136 @@ struct MenuBarView: View {
         }
     }
 
-    // MARK: - 헤더
+    private let headerHeight: CGFloat = 44
+
+    // MARK: - 헤더 (목록 선택 트리거)
+
+    private var selectedColor: Color {
+        guard let id = viewModel.selectedListID,
+              let list = viewModel.lists.first(where: { $0.id == id }) else {
+            return Color(red: 0.56, green: 0.56, blue: 0.58)
+        }
+        return Color(cgColor: list.color)
+    }
+
+    private var selectedTitle: String {
+        guard let id = viewModel.selectedListID else { return "전체 보기" }
+        return viewModel.lists.first { $0.id == id }?.title ?? "전체 보기"
+    }
 
     private var headerView: some View {
-        HStack {
-            Spacer()
-            if viewModel.authorizationStatus == .authorized {
-                Button {
-                    Task { await viewModel.loadReminders() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .medium))
+        Button {
+            if viewModel.authorizationStatus == .authorized, !viewModel.lists.isEmpty {
+                isDropdownOpen.toggle()
+            }
+        } label: {
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(selectedColor)
+                        .frame(width: 10, height: 10)
+                    Text(selectedTitle)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.primary)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isDropdownOpen ? 180 : 0))
                 }
-                .buttonStyle(.plain)
+                Spacer()
+                if viewModel.authorizationStatus == .authorized {
+                    if viewModel.totalFilteredCount > 0 {
+                        Text("\(viewModel.totalFilteredCount)")
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.accentColor)
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: headerHeight)
+            .background(isHeaderHovered ? Color.primary.opacity(0.04) : Color.clear)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHeaderHovered = $0 }
+    }
+
+    // MARK: - 드롭다운 패널
+
+    private var dropdownView: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("목록 선택")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                Spacer()
+                Button("닫기") { isDropdownOpen = false }
+                    .font(.subheadline)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+
+            Divider().padding(.horizontal, 14)
+
+            dropdownItem(
+                id: nil,
+                color: Color(red: 0.56, green: 0.56, blue: 0.58),
+                title: "전체 보기",
+                count: viewModel.lists.reduce(0) { $0 + viewModel.count(for: $1) }
+            )
+
+            Divider().padding(.horizontal, 14).padding(.vertical, 2)
+
+            ForEach(viewModel.lists) { list in
+                dropdownItem(
+                    id: list.id,
+                    color: Color(cgColor: list.color),
+                    title: list.title,
+                    count: viewModel.count(for: list)
+                )
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 4)
+        .padding(.horizontal, 8)
+    }
+
+    private func dropdownItem(id: String?, color: Color, title: String, count: Int) -> some View {
+        let isSelected = viewModel.selectedListID == id
+        return Button {
+            viewModel.selectedListID = id
+            isDropdownOpen = false
+        } label: {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 8, height: 8)
+                Text(title)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Text("\(count)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .opacity(isSelected ? 1 : 0)
+                    .frame(width: 16)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(isSelected ? Color.accentColor.opacity(0.05) : Color.clear)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 컨텐츠
@@ -68,79 +192,10 @@ struct MenuBarView: View {
                 if viewModel.lists.isEmpty {
                     emptyStateView
                 } else {
-                    VStack(spacing: 0) {
-                        listFilterBar
-                        Divider()
-                        reminderListView
-                    }
+                    reminderListView
                 }
             }
         }
-    }
-
-    // MARK: - 목록 필터 드롭다운
-
-    private var selectedListTitle: String {
-        guard let id = viewModel.selectedListID else { return "전체" }
-        return viewModel.lists.first { $0.id == id }?.title ?? "전체"
-    }
-
-    private var selectedListColor: Color {
-        guard let id = viewModel.selectedListID,
-              let list = viewModel.lists.first(where: { $0.id == id }) else {
-            return .accentColor
-        }
-        return Color(cgColor: list.color)
-    }
-
-    private var listFilterBar: some View {
-        HStack {
-            Spacer()
-            Menu {
-                Button {
-                    viewModel.selectedListID = nil
-                } label: {
-                    if viewModel.selectedListID == nil {
-                        Label("전체", systemImage: "checkmark")
-                    } else {
-                        Text("전체")
-                    }
-                }
-                Divider()
-                ForEach(viewModel.lists) { list in
-                    Button {
-                        viewModel.selectedListID = list.id
-                    } label: {
-                        if viewModel.selectedListID == list.id {
-                            Label(list.title, systemImage: "checkmark")
-                        } else {
-                            Text(list.title)
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(selectedListColor)
-                        .frame(width: 7, height: 7)
-                    Text(selectedListTitle)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(.quaternary)
-                .clipShape(Capsule())
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 
     // MARK: - 미리알림 목록
@@ -162,7 +217,9 @@ struct MenuBarView: View {
                                 Divider().padding(.leading, 40)
                             }
                         } header: {
-                            listHeaderView(list)
+                            if viewModel.selectedListID == nil {
+                                listHeaderView(list)
+                            }
                         }
                     }
                 }
@@ -172,19 +229,19 @@ struct MenuBarView: View {
     }
 
     private func listHeaderView(_ list: ReminderList) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Circle()
                 .fill(Color(cgColor: list.color))
-                .frame(width: 8, height: 8)
-            Text(list.title.uppercased())
-                .font(.caption2)
-                .fontWeight(.semibold)
+                .frame(width: 7, height: 7)
+            Text(list.title)
+                .font(.caption)
+                .fontWeight(.medium)
                 .foregroundStyle(.secondary)
             Spacer()
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
         .background(.background)
     }
 
