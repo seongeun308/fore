@@ -1,0 +1,21 @@
+//
+//  ForeApp+macOS.swift
+//  fore
+//
+//  Created by 김성은 on 3/19/26.
+//
+
+#if os(macOS)
+import SwiftUI
+
+extension foreApp {
+    /// macOS MenuBarExtra 씬 — Dock 아이콘 없이 메뉴바에만 표시
+    var macOSScene: some Scene {
+        MenuBarExtra("포어", systemImage: "checkmark.circle") {
+            MenuBarView()
+                .environment(viewModel)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+#endif
