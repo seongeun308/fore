@@ -29,9 +29,17 @@ final class RemindersViewModel {
     }
 
     /// 선택된 목록으로 필터링된 미리알림 딕셔너리
+    /// 완료된 항목 중 하루가 지난 것은 제외
     var filteredRemindersByList: [String: [ReminderItem]] {
-        guard let id = selectedListID else { return remindersByList }
-        return remindersByList.filter { $0.key == id }
+        let base = selectedListID == nil ? remindersByList : remindersByList.filter { $0.key == selectedListID }
+        let cutoff = Date().addingTimeInterval(-86400)
+        return base.mapValues { items in
+            items.filter { item in
+                guard item.isCompleted else { return true }
+                guard let completionDate = item.completionDate else { return false }
+                return completionDate > cutoff
+            }
+        }
     }
 
     /// 현재 선택된 목록 (nil이면 첫 번째 목록)
