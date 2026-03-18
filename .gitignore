@@ -1,0 +1,27 @@
+# Xcode
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.moved-aside
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+*.resolved
+
+# CocoaPods
+Pods/
+*.xcworkspace/
+
+# Serena (AI coding tool)
+.serena/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
