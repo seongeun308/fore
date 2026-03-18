@@ -40,7 +40,7 @@ struct AddReminderView: View {
 
     private func submit() {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, let list = viewModel.lists.first else { return }
+        guard !trimmed.isEmpty, let list = viewModel.targetList else { return }
         title = ""
         Task { await viewModel.addReminder(title: trimmed, to: list) }
     }

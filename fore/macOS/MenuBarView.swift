@@ -70,17 +70,71 @@ struct MenuBarView: View {
                 if viewModel.lists.isEmpty {
                     emptyStateView
                 } else {
-                    reminderListView
+                    VStack(spacing: 0) {
+                        listFilterBar
+                        Divider()
+                        reminderListView
+                    }
                 }
             }
         }
     }
 
+    // MARK: - 목록 필터 바
+
+    private var listFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                filterChip(id: nil, title: "전체", color: nil)
+                ForEach(viewModel.lists) { list in
+                    filterChip(id: list.id, title: list.title, color: list.color)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func filterChip(id: String?, title: String, color: CGColor?) -> some View {
+        let isSelected = viewModel.selectedListID == id
+        return Button {
+            viewModel.selectedListID = id
+        } label: {
+            HStack(spacing: 4) {
+                if let color {
+                    Circle()
+                        .fill(Color(cgColor: color))
+                        .frame(width: 7, height: 7)
+                }
+                Text(title)
+                    .font(.caption)
+                    .fontWeight(isSelected ? .semibold : .regular)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(
+                isSelected
+                    ? Color.accentColor.opacity(0.15)
+                    : Color.clear
+            )
+            .overlay(
+                Capsule()
+                    .stroke(
+                        isSelected ? Color.accentColor : Color.secondary.opacity(0.3),
+                        lineWidth: 1
+                    )
+            )
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+    }
+
     private var reminderListView: some View {
         ScrollView {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                ForEach(viewModel.lists) { list in
-                    let reminders = viewModel.remindersByList[list.id] ?? []
+                ForEach(viewModel.filteredLists) { list in
+                    let reminders = viewModel.filteredRemindersByList[list.id] ?? []
                     if !reminders.isEmpty {
                         Section {
                             ForEach(reminders) { item in

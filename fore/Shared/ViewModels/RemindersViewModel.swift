@@ -19,6 +19,29 @@ final class RemindersViewModel {
     private(set) var authorizationStatus: AuthorizationStatus = .notDetermined
     private(set) var error: AppError?
 
+    /// 현재 선택된 목록 ID (nil = 전체 보기)
+    var selectedListID: String?
+
+    /// 선택된 목록으로 필터링된 목록 배열
+    var filteredLists: [ReminderList] {
+        guard let id = selectedListID else { return lists }
+        return lists.filter { $0.id == id }
+    }
+
+    /// 선택된 목록으로 필터링된 미리알림 딕셔너리
+    var filteredRemindersByList: [String: [ReminderItem]] {
+        guard let id = selectedListID else { return remindersByList }
+        return remindersByList.filter { $0.key == id }
+    }
+
+    /// 현재 선택된 목록 (nil이면 첫 번째 목록)
+    var targetList: ReminderList? {
+        if let id = selectedListID {
+            return lists.first { $0.id == id }
+        }
+        return lists.first
+    }
+
     private let service = EventKitService()
     private var changeObservationTask: Task<Void, Never>?
 
