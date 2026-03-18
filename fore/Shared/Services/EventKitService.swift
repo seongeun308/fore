@@ -28,11 +28,13 @@ actor EventKitService {
     func fetchReminders(in list: ReminderList) async throws -> [ReminderItem] {
         guard let calendar = store.calendar(withIdentifier: list.id) else { return [] }
         let predicate = store.predicateForReminders(in: [calendar])
-        return try await withCheckedThrowingContinuation { continuation in
+        let ekReminders = try await withCheckedThrowingContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map(ReminderItem.init))
+                continuation.resume(returning: reminders ?? [])
             }
         }
+        // Map to ReminderItem in actor-isolated context
+        return ekReminders.map(ReminderItem.init)
     }
 
     // MARK: - 생성

@@ -19,7 +19,7 @@ struct ReminderItem: Identifiable, Hashable {
     var priority: Int
     var listID: String
 
-    init(from reminder: EKReminder) {
+    nonisolated init(from reminder: EKReminder) {
         self.id = reminder.calendarItemIdentifier
         self.title = reminder.title ?? ""
         self.notes = reminder.notes

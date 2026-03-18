@@ -15,7 +15,7 @@ struct ReminderList: Identifiable, Hashable {
     var title: String
     var color: CGColor
 
-    init(from calendar: EKCalendar) {
+    nonisolated init(from calendar: EKCalendar) {
         self.id = calendar.calendarIdentifier
         self.title = calendar.title
         self.color = calendar.cgColor
