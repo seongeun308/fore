@@ -13,6 +13,7 @@ struct MenuBarView: View {
     @Environment(RemindersViewModel.self) private var viewModel
     @State private var isDropdownOpen = false
     @State private var isHeaderHovered = false
+    @State private var collapsedSections: Set<String> = []
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -203,22 +204,41 @@ struct MenuBarView: View {
     private var reminderListView: some View {
         ScrollView {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                ForEach(viewModel.filteredLists) { list in
-                    let reminders = viewModel.filteredRemindersByList[list.id] ?? []
-                    if !reminders.isEmpty {
-                        Section {
-                            ForEach(reminders) { item in
+                ForEach(viewModel.sectionedReminders, id: \.section.rawValue) { entry in
+                    let sectionKey = entry.section.rawValue
+                    let isCollapsed = collapsedSections.contains(sectionKey)
+                    Section {
+                        if !isCollapsed {
+                            ForEach(entry.items) { item in
+                                let listColor: Color = {
+                                    let lid = item.listID
+                                    if let list = viewModel.lists.first(where: { $0.id == lid }) {
+                                        return Color(cgColor: list.color)
+                                    }
+                                    return .secondary
+                                }()
                                 ReminderRowView(
                                     item: item,
-                                    listColor: Color(cgColor: list.color),
+                                    listColor: listColor,
+                                    isInTodaySection: entry.section == .today,
                                     onToggle: { await viewModel.toggleCompletion(of: item) },
                                     onDelete: { await viewModel.deleteReminder(item) }
                                 )
                                 Divider().padding(.leading, 40)
                             }
-                        } header: {
-                            if viewModel.selectedListID == nil {
-                                listHeaderView(list)
+                        }
+                    } header: {
+                        dateSectionHeader(
+                            title: sectionKey,
+                            count: entry.items.count,
+                            isCollapsed: isCollapsed
+                        ) {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                if isCollapsed {
+                                    collapsedSections.remove(sectionKey)
+                                } else {
+                                    collapsedSections.insert(sectionKey)
+                                }
                             }
                         }
                     }
@@ -228,21 +248,29 @@ struct MenuBarView: View {
         .frame(maxHeight: 400)
     }
 
-    private func listHeaderView(_ list: ReminderList) -> some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(Color(cgColor: list.color))
-                .frame(width: 7, height: 7)
-            Text(list.title)
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundStyle(.secondary)
-            Spacer()
+    private func dateSectionHeader(title: String, count: Int, isCollapsed: Bool, onTap: @escaping () -> Void) -> some View {
+        Button(action: onTap) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                Spacer()
+                Text("\(count)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+            .background(.background)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-        .background(.background)
+        .buttonStyle(.plain)
     }
 
     private var loadingView: some View {

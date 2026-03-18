@@ -52,6 +52,63 @@ final class RemindersViewModel {
         filteredRemindersByList[list.id]?.count ?? 0
     }
 
+    /// 날짜 기반 섹션
+    enum ReminderDateSection: String, CaseIterable {
+        case past = "이전"
+        case today = "오늘"
+        case upcoming = "예정"
+        case undated = "미정"
+
+        static let displayOrder: [Self] = [.past, .today, .upcoming, .undated]
+    }
+
+    /// 날짜 섹션별로 정렬된 미리알림
+    var sectionedReminders: [(section: ReminderDateSection, items: [ReminderItem])] {
+        let allItems = filteredRemindersByList.values.flatMap { $0 }
+        let calendar = Calendar.current
+        let todayStart = calendar.startOfDay(for: Date())
+        let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart)!
+
+        var past: [ReminderItem] = []
+        var today: [ReminderItem] = []
+        var upcoming: [ReminderItem] = []
+        var undated: [ReminderItem] = []
+
+        for item in allItems {
+            if !item.hasDueDate {
+                undated.append(item)
+            } else if let due = item.dueDate {
+                if due < todayStart {
+                    past.append(item)
+                } else if due < tomorrowStart {
+                    today.append(item)
+                } else {
+                    upcoming.append(item)
+                }
+            } else {
+                undated.append(item)
+            }
+        }
+
+        past.sort { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+        today.sort {
+            if $0.hasDueTime != $1.hasDueTime { return $0.hasDueTime }
+            return ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast)
+        }
+        upcoming.sort { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+
+        return ReminderDateSection.displayOrder.compactMap { section in
+            let items: [ReminderItem]
+            switch section {
+            case .past: items = past
+            case .today: items = today
+            case .upcoming: items = upcoming
+            case .undated: items = undated
+            }
+            return items.isEmpty ? nil : (section, items)
+        }
+    }
+
     /// 현재 선택된 목록 (nil이면 첫 번째 목록)
     var targetList: ReminderList? {
         if let id = selectedListID {
