@@ -94,7 +94,7 @@ struct MenuBarView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .background(Color.accentColor)
+                            .background(selectedColor)
                             .clipShape(Capsule())
                     }
                 }
