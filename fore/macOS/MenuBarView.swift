@@ -26,7 +26,7 @@ struct MenuBarView: View {
             "오류",
             isPresented: Binding(
                 get: { viewModel.error != nil },
-                set: { if !$0 { /* error는 ViewModel 내부에서 관리 */ } }
+                set: { if !$0 { } }
             )
         ) {
             Button("확인", role: .cancel) {}
@@ -39,22 +39,20 @@ struct MenuBarView: View {
 
     private var headerView: some View {
         HStack {
-            Text("포어")
-                .font(.headline)
             Spacer()
             if viewModel.authorizationStatus == .authorized {
                 Button {
                     Task { await viewModel.loadReminders() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.caption)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     // MARK: - 컨텐츠
@@ -80,55 +78,72 @@ struct MenuBarView: View {
         }
     }
 
-    // MARK: - 목록 필터 바
+    // MARK: - 목록 필터 드롭다운
+
+    private var selectedListTitle: String {
+        guard let id = viewModel.selectedListID else { return "전체" }
+        return viewModel.lists.first { $0.id == id }?.title ?? "전체"
+    }
+
+    private var selectedListColor: Color {
+        guard let id = viewModel.selectedListID,
+              let list = viewModel.lists.first(where: { $0.id == id }) else {
+            return .accentColor
+        }
+        return Color(cgColor: list.color)
+    }
 
     private var listFilterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                filterChip(id: nil, title: "전체", color: nil)
-                ForEach(viewModel.lists) { list in
-                    filterChip(id: list.id, title: list.title, color: list.color)
+        HStack {
+            Spacer()
+            Menu {
+                Button {
+                    viewModel.selectedListID = nil
+                } label: {
+                    if viewModel.selectedListID == nil {
+                        Label("전체", systemImage: "checkmark")
+                    } else {
+                        Text("전체")
+                    }
                 }
+                Divider()
+                ForEach(viewModel.lists) { list in
+                    Button {
+                        viewModel.selectedListID = list.id
+                    } label: {
+                        if viewModel.selectedListID == list.id {
+                            Label(list.title, systemImage: "checkmark")
+                        } else {
+                            Text(list.title)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(selectedListColor)
+                        .frame(width: 7, height: 7)
+                    Text(selectedListTitle)
+                        .font(.caption)
+                        .fontWeight(.medium)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.quaternary)
+                .clipShape(Capsule())
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
-    private func filterChip(id: String?, title: String, color: CGColor?) -> some View {
-        let isSelected = viewModel.selectedListID == id
-        return Button {
-            viewModel.selectedListID = id
-        } label: {
-            HStack(spacing: 4) {
-                if let color {
-                    Circle()
-                        .fill(Color(cgColor: color))
-                        .frame(width: 7, height: 7)
-                }
-                Text(title)
-                    .font(.caption)
-                    .fontWeight(isSelected ? .semibold : .regular)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(
-                isSelected
-                    ? Color.accentColor.opacity(0.15)
-                    : Color.clear
-            )
-            .overlay(
-                Capsule()
-                    .stroke(
-                        isSelected ? Color.accentColor : Color.secondary.opacity(0.3),
-                        lineWidth: 1
-                    )
-            )
-            .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-    }
+    // MARK: - 미리알림 목록
 
     private var reminderListView: some View {
         ScrollView {
@@ -140,10 +155,11 @@ struct MenuBarView: View {
                             ForEach(reminders) { item in
                                 ReminderRowView(
                                     item: item,
+                                    listColor: Color(cgColor: list.color),
                                     onToggle: { await viewModel.toggleCompletion(of: item) },
                                     onDelete: { await viewModel.deleteReminder(item) }
                                 )
-                                Divider().padding(.leading, 36)
+                                Divider().padding(.leading, 40)
                             }
                         } header: {
                             listHeaderView(list)
@@ -160,15 +176,16 @@ struct MenuBarView: View {
             Circle()
                 .fill(Color(cgColor: list.color))
                 .frame(width: 8, height: 8)
-            Text(list.title)
-                .font(.caption)
-                .fontWeight(.medium)
+            Text(list.title.uppercased())
+                .font(.caption2)
+                .fontWeight(.semibold)
                 .foregroundStyle(.secondary)
             Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(.background.secondary)
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+        .background(.background)
     }
 
     private var loadingView: some View {
@@ -220,10 +237,10 @@ struct MenuBarView: View {
             } label: {
                 Image(systemName: "power")
                     .foregroundStyle(.secondary)
-                    .font(.caption)
+                    .font(.system(size: 13))
             }
             .buttonStyle(.plain)
-            .padding(.trailing, 12)
+            .padding(.trailing, 14)
             .help("포어 종료")
         }
     }

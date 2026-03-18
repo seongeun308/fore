@@ -17,8 +17,8 @@ struct AddReminderView: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "plus.circle")
-                .foregroundStyle(.secondary)
-                .font(.system(size: 14))
+                .foregroundStyle(Color.accentColor)
+                .font(.system(size: 15))
 
             TextField("새 미리알림", text: $title)
                 .textFieldStyle(.plain)
