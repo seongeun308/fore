@@ -11,6 +11,8 @@ import SwiftUI
 /// 새 미리알림 빠른 추가 뷰
 struct AddReminderView: View {
     @Environment(RemindersViewModel.self) private var viewModel
+    var onDismiss: () -> Void = {}
+
     @State private var title = ""
     @FocusState private var isFocused: Bool
 
@@ -25,6 +27,13 @@ struct AddReminderView: View {
                 .focused($isFocused)
                 .onSubmit { submit() }
 
+            Button(action: { title = ""; onDismiss() }) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
+            }
+            .buttonStyle(.plain)
+
             if !title.isEmpty {
                 Button(action: submit) {
                     Image(systemName: "return")
@@ -35,13 +44,16 @@ struct AddReminderView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
+        .onAppear { isFocused = true }
+        .onKeyPress(.escape) { title = ""; onDismiss(); return .handled }
     }
 
     private func submit() {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, let list = viewModel.targetList else { return }
+        guard !trimmed.isEmpty, let list = viewModel.targetList else { onDismiss(); return }
         title = ""
+        onDismiss()
         Task { await viewModel.addReminder(title: trimmed, to: list) }
     }
 }

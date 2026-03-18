@@ -14,6 +14,7 @@ struct MenuBarView: View {
     @State private var isDropdownOpen = false
     @State private var isHeaderHovered = false
     @State private var collapsedSections: Set<String> = []
+    @State private var isAddingReminder = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -314,20 +315,41 @@ struct MenuBarView: View {
     // MARK: - 푸터
 
     private var footerView: some View {
-        HStack(spacing: 0) {
-            AddReminderView()
-            Spacer()
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
-                    .foregroundStyle(.secondary)
-                    .font(.system(size: 13))
+        Group {
+            if isAddingReminder {
+                AddReminderView(onDismiss: { isAddingReminder = false })
+            } else {
+                HStack(spacing: 8) {
+                    footerButton(title: "+ 추가", style: .secondary) {
+                        isAddingReminder = true
+                    }
+                    footerButton(title: "앱 열기", style: .accent) {
+                        NSWorkspace.shared.open(
+                            URL(fileURLWithPath: "/System/Applications/Reminders.app")
+                        )
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
-            .buttonStyle(.plain)
-            .padding(.trailing, 14)
-            .help("포어 종료")
         }
+        .animation(.easeInOut(duration: 0.15), value: isAddingReminder)
+    }
+
+    private enum FooterButtonStyle { case secondary, accent }
+
+    private func footerButton(title: String, style: FooterButtonStyle, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(style == .accent ? .white : .primary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(style == .accent ? Color.accentColor : Color.primary.opacity(0.07))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
     }
 }
 
