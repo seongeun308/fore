@@ -10,7 +10,7 @@ import SwiftUI
 @main
 struct foreApp: App {
     #if os(macOS)
-    @State private var viewModel = RemindersViewModel()
+    @State var viewModel = RemindersViewModel()
     #endif
 
     var body: some Scene {
