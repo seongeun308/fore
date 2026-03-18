@@ -16,6 +16,8 @@ struct ReminderItem: Identifiable, Hashable {
     var isCompleted: Bool
     var completionDate: Date?
     var dueDate: Date?
+    var hasDueDate: Bool  // 연/월/일 설정 여부
+    var hasDueTime: Bool  // 시/분 설정 여부
     var priority: Int
     var listID: String
 
@@ -25,20 +27,27 @@ struct ReminderItem: Identifiable, Hashable {
         self.notes = reminder.notes
         self.isCompleted = reminder.isCompleted
         self.completionDate = reminder.completionDate
-        self.dueDate = reminder.dueDateComponents?.date
+        let components = reminder.dueDateComponents
+        self.dueDate = components?.date
+        self.hasDueDate = components != nil && components?.year != nil
+        self.hasDueTime = components != nil && components?.hour != nil
         self.priority = reminder.priority
         self.listID = reminder.calendar.calendarIdentifier
     }
 
     // 미리보기 전용 초기화
     init(id: String, title: String, notes: String? = nil, isCompleted: Bool = false,
-         completionDate: Date? = nil, dueDate: Date? = nil, priority: Int = 0, listID: String) {
+         completionDate: Date? = nil, dueDate: Date? = nil,
+         hasDueDate: Bool = true, hasDueTime: Bool = true,
+         priority: Int = 0, listID: String) {
         self.id = id
         self.title = title
         self.notes = notes
         self.isCompleted = isCompleted
         self.completionDate = completionDate
         self.dueDate = dueDate
+        self.hasDueDate = hasDueDate
+        self.hasDueTime = hasDueTime
         self.priority = priority
         self.listID = listID
     }
