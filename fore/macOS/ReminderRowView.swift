@@ -23,7 +23,7 @@ struct ReminderRowView: View {
                 Task { await onToggle() }
             } label: {
                 Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(item.isCompleted ? listColor : listColor.opacity(0.6))
+                    .foregroundStyle(Color.secondary)
                     .font(.system(size: 14))
             }
             .buttonStyle(.plain)
