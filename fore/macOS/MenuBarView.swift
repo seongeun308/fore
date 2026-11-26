@@ -40,7 +40,7 @@ struct MenuBarView: View {
             "오류",
             isPresented: Binding(
                 get: { viewModel.error != nil },
-                set: { if !$0 { } }
+                set: { if !$0 { viewModel.dismissError() } }
             )
         ) {
             Button("확인", role: .cancel) {}
