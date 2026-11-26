@@ -38,21 +38,10 @@ struct MenuBarView: View {
     private let headerHeight: CGFloat = 44
     /// 목록이 이보다 길면 스크롤된다
     private static let maxListHeight: CGFloat = 400
-    private static let allListsColor = Color(red: 0.56, green: 0.56, blue: 0.58)
-
     // MARK: - 헤더 (목록 선택)
 
     private var selectedColor: Color {
-        guard let id = viewModel.selectedListID,
-              let cgColor = viewModel.color(forListID: id) else {
-            return Self.allListsColor
-        }
-        return Color(cgColor: cgColor)
-    }
-
-    private var selectedTitle: String {
-        guard let id = viewModel.selectedListID else { return "전체 보기" }
-        return viewModel.lists.first { $0.id == id }?.title ?? "전체 보기"
+        Color(cgColor: viewModel.selectionColor)
     }
 
     private var headerView: some View {
@@ -76,27 +65,49 @@ struct MenuBarView: View {
         .frame(height: headerHeight)
     }
 
+    /// 선택 아이콘 — 스마트 목록은 색 원 안의 심볼, 일반 목록은 색 점
+    @ViewBuilder
+    private var selectionIcon: some View {
+        switch viewModel.selection {
+        case .smart(let smartList):
+            Image(systemName: smartList.symbolName)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color(cgColor: smartList.color))
+                .font(.system(size: 17))
+        case .list:
+            Circle()
+                .fill(selectedColor)
+                .frame(width: 10, height: 10)
+                .frame(width: MenuBarLayout.iconWidth)
+        }
+    }
+
     /// macOS 기본 메뉴 — 바깥 클릭으로 닫기, 키보드 이동, 체크 표시를 시스템이 처리한다
+    /// 위에는 포어가 계산하는 스마트 목록, 아래에는 계정별 실제 목록
     private var listMenu: some View {
         @Bindable var viewModel = viewModel
         return Menu {
-            Picker("목록", selection: $viewModel.selectedListID) {
+            Picker("목록", selection: $viewModel.selection) {
                 Section {
-                    listMenuItem(
-                        title: "전체 보기",
-                        color: Self.allListsColor,
-                        count: viewModel.totalRemainingCount
-                    )
-                    .tag(String?.none)
-                }
-                Section {
-                    ForEach(viewModel.lists) { list in
+                    ForEach(SmartList.allCases) { smartList in
                         listMenuItem(
-                            title: list.title,
-                            color: Color(cgColor: list.color),
-                            count: viewModel.remainingCountByList[list.id] ?? 0
+                            title: smartList.title,
+                            icon: Self.smartListIcon(smartList),
+                            count: viewModel.remainingCountBySmartList[smartList] ?? 0
                         )
-                        .tag(Optional(list.id))
+                        .tag(ListSelection.smart(smartList))
+                    }
+                }
+                ForEach(viewModel.listGroups) { group in
+                    Section(group.sourceTitle) {
+                        ForEach(group.lists) { list in
+                            listMenuItem(
+                                title: list.title,
+                                icon: Self.colorDot(list.color),
+                                count: viewModel.remainingCountByList[list.id] ?? 0
+                            )
+                            .tag(ListSelection.list(id: list.id))
+                        }
                     }
                 }
             }
@@ -104,11 +115,9 @@ struct MenuBarView: View {
             .labelsHidden()
         } label: {
             HStack(spacing: MenuBarLayout.iconSpacing) {
-                Circle()
-                    .fill(selectedColor)
-                    .frame(width: 10, height: 10)
+                selectionIcon
                     .frame(width: MenuBarLayout.iconWidth)
-                Text(selectedTitle)
+                Text(viewModel.selectionTitle)
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(.primary)
@@ -132,25 +141,39 @@ struct MenuBarView: View {
         .fixedSize()
         .onHover { isHeaderHovered = $0 }
         .disabled(viewModel.authorizationStatus != .authorized || viewModel.lists.isEmpty)
-        .accessibilityLabel("목록 선택, 현재 \(selectedTitle)")
+        .accessibilityLabel("목록 선택, 현재 \(viewModel.selectionTitle)")
     }
 
-    private func listMenuItem(title: String, color: Color, count: Int) -> some View {
+    private func listMenuItem(title: String, icon: NSImage, count: Int) -> some View {
         Label {
             Text(title)
         } icon: {
-            // 메뉴 항목 아이콘은 템플릿으로 칠해지므로 색이 유지되는 비트맵 점을 쓴다
-            Image(nsImage: Self.colorDot(color))
+            Image(nsImage: icon)
         }
         .badge(count)
     }
 
-    private static func colorDot(_ color: Color) -> NSImage {
-        let nsColor = NSColor(color)
-        let image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+    // 메뉴 항목 아이콘은 템플릿으로 칠해지므로, 색이 유지되는 비트맵(isTemplate = false)으로 그린다
+
+    private static func colorDot(_ color: CGColor) -> NSImage {
+        let nsColor = NSColor(cgColor: color) ?? .gray
+        // 스마트 목록 아이콘(13pt 심볼 = 15pt 캔버스)과 같은 크기로 맞춰 가운데 정렬선을 공유한다
+        let image = NSImage(size: NSSize(width: 15, height: 15), flipped: false) { rect in
             nsColor.setFill()
-            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 3.5, dy: 3.5)).fill()
             return true
+        }
+        image.isTemplate = false
+        return image
+    }
+
+    private static func smartListIcon(_ smartList: SmartList) -> NSImage {
+        let fill = NSColor(cgColor: smartList.color) ?? .gray
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.white, fill]))
+        guard let image = NSImage(systemSymbolName: smartList.symbolName, accessibilityDescription: smartList.title)?
+            .withSymbolConfiguration(config) else {
+            return colorDot(smartList.color)
         }
         image.isTemplate = false
         return image

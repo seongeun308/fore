@@ -14,18 +14,22 @@ struct ReminderList: Identifiable, Hashable {
     let id: String
     var title: String
     var color: CGColor
+    /// 소속 계정 이름 (예: iCloud, 나의 Mac) — 메뉴에서 계정별로 묶는 데 쓴다
+    var sourceTitle: String
 
     nonisolated init(from calendar: EKCalendar) {
         self.id = calendar.calendarIdentifier
         self.title = calendar.title
         self.color = calendar.cgColor
+        self.sourceTitle = calendar.source?.title ?? ""
     }
 
     // 미리보기 전용 초기화
-    init(id: String, title: String, color: CGColor) {
+    init(id: String, title: String, color: CGColor, sourceTitle: String = "iCloud") {
         self.id = id
         self.title = title
         self.color = color
+        self.sourceTitle = sourceTitle
     }
 
     // CGColor는 Equatable이 아니므로 Hashable 수동 구현
