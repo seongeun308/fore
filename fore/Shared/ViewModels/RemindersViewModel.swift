@@ -196,6 +196,13 @@ final class RemindersViewModel {
         }
     }
 
+    // MARK: - 오류 처리
+
+    /// 사용자가 오류 알림을 닫았을 때 호출
+    func dismissError() {
+        error = nil
+    }
+
     deinit { changeObservationTask?.cancel() }
 }
 
