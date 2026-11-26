@@ -29,7 +29,7 @@ final class RemindersViewModel {
     }
 
     /// 선택된 목록으로 필터링된 미리알림 딕셔너리
-    /// 완료된 항목 중 하루가 지난 것은 제외
+    /// 완료된 항목은 오늘 완료한 것만 목록에 유지 (자정이 지나면 숨김)
     var filteredRemindersByList: [String: [ReminderItem]] {
         let base = selectedListID == nil ? remindersByList : remindersByList.filter { $0.key == selectedListID }
         let cutoff = Self.completedVisibilityCutoff()
@@ -37,17 +37,14 @@ final class RemindersViewModel {
             items.filter { item in
                 guard item.isCompleted else { return true }
                 guard let completionDate = item.completionDate else { return false }
-                return completionDate > cutoff
+                return completionDate >= cutoff
             }
         }
     }
 
-    /// 완료 항목을 표시하는 기간 (24시간)
-    private static let completedVisibleInterval: TimeInterval = 86400
-
-    /// 이 시각 이후에 완료된 항목만 표시·조회
+    /// 이 시각(오늘 자정) 이후에 완료된 항목만 표시·조회
     private static func completedVisibilityCutoff() -> Date {
-        Date().addingTimeInterval(-completedVisibleInterval)
+        Calendar.current.startOfDay(for: Date())
     }
 
     /// 현재 표시 중인 미리알림 총 개수
@@ -117,14 +114,6 @@ final class RemindersViewModel {
         }
     }
 
-    /// 현재 선택된 목록 (nil이면 첫 번째 목록)
-    var targetList: ReminderList? {
-        if let id = selectedListID {
-            return lists.first { $0.id == id }
-        }
-        return lists.first
-    }
-
     private let service = EventKitService()
     private var changeObservationTask: Task<Void, Never>?
 
@@ -175,30 +164,12 @@ final class RemindersViewModel {
         }
     }
 
-    // MARK: - CRUD
-
-    func addReminder(title: String, to list: ReminderList, dueDate: Date? = nil) async {
-        do {
-            let item = try await service.createReminder(title: title, in: list, dueDate: dueDate)
-            remindersByList[list.id, default: []].append(item)
-        } catch {
-            self.error = .saveFailed(underlying: error)
-        }
-    }
+    // MARK: - 완료 상태 변경
 
     func toggleCompletion(of item: ReminderItem) async {
         do {
             try await service.toggleCompletion(of: item)
             await loadReminders()
-        } catch {
-            self.error = .saveFailed(underlying: error)
-        }
-    }
-
-    func deleteReminder(_ item: ReminderItem) async {
-        do {
-            try await service.deleteReminder(item)
-            remindersByList[item.listID]?.removeAll { $0.id == item.id }
         } catch {
             self.error = .saveFailed(underlying: error)
         }

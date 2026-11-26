@@ -8,7 +8,7 @@
 import EventKit
 import Foundation
 
-/// EventKit 래퍼 — 미리알림 CRUD 및 권한 관리
+/// EventKit 래퍼 — 미리알림 조회, 완료 상태 변경 및 권한 관리
 /// actor로 선언하여 EKEventStore 동시 접근 보호
 actor EventKitService {
     private let store = EKEventStore()
@@ -57,26 +57,7 @@ actor EventKitService {
         return ekReminders.map(ReminderItem.init)
     }
 
-    // MARK: - 생성
-
-    func createReminder(title: String, in list: ReminderList, dueDate: Date?) async throws -> ReminderItem {
-        guard let calendar = store.calendar(withIdentifier: list.id) else {
-            throw EventKitError.calendarNotFound
-        }
-        let reminder = EKReminder(eventStore: store)
-        reminder.title = title
-        reminder.calendar = calendar
-        if let dueDate {
-            reminder.dueDateComponents = Calendar.current.dateComponents(
-                [.year, .month, .day, .hour, .minute],
-                from: dueDate
-            )
-        }
-        try store.save(reminder, commit: true)
-        return ReminderItem(from: reminder)
-    }
-
-    // MARK: - 수정
+    // MARK: - 완료 상태 변경
 
     func toggleCompletion(of item: ReminderItem) async throws {
         guard let reminder = store.calendarItem(withIdentifier: item.id) as? EKReminder else {
@@ -84,15 +65,6 @@ actor EventKitService {
         }
         reminder.isCompleted = !reminder.isCompleted
         try store.save(reminder, commit: true)
-    }
-
-    // MARK: - 삭제
-
-    func deleteReminder(_ item: ReminderItem) async throws {
-        guard let reminder = store.calendarItem(withIdentifier: item.id) as? EKReminder else {
-            throw EventKitError.reminderNotFound
-        }
-        try store.remove(reminder, commit: true)
     }
 
     // MARK: - 변경 감지 스트림
@@ -114,12 +86,10 @@ actor EventKitService {
 // MARK: - 에러 정의
 
 private enum EventKitError: LocalizedError {
-    case calendarNotFound
     case reminderNotFound
 
     var errorDescription: String? {
         switch self {
-        case .calendarNotFound: return "미리알림 목록을 찾을 수 없습니다."
         case .reminderNotFound: return "미리알림을 찾을 수 없습니다."
         }
     }
