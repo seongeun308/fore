@@ -1,0 +1,73 @@
+#!/bin/sh
+# 커밋할 때마다 main 대비 diff에 대한 디자인·성능·속도·UI·UX 피드백을 생성한다.
+# 커밋을 막지 않도록 백그라운드에서 실행하고, 결과는 메인 체크아웃의
+# .claude/feedback/ 에 저장한 뒤 macOS 알림을 띄운다.
+#
+# 끄기: FORE_SKIP_FEEDBACK=1 git commit ...
+# 설치: git config core.hooksPath .githooks
+
+[ -n "$FORE_SKIP_FEEDBACK" ] && exit 0
+[ -n "$FORE_FEEDBACK_RUNNING" ] && exit 0   # 재귀 실행 방지
+
+BASE="${FORE_FEEDBACK_BASE:-main}"
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+[ "$BRANCH" = "$BASE" ] && exit 0
+git rev-parse --verify --quiet "$BASE" >/dev/null || exit 0
+
+DIFF=$(git diff "$BASE"...HEAD)
+[ -z "$DIFF" ] && exit 0
+
+# 같은 diff는 다시 리뷰하지 않는다 (예: 메시지만 바꾼 amend)
+COMMON_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
+MAIN_ROOT=$(dirname "$COMMON_DIR")
+OUT_DIR="$MAIN_ROOT/.claude/feedback"
+mkdir -p "$OUT_DIR"
+HASH=$(printf '%s' "$DIFF" | shasum | cut -c1-12)
+SAFE_BRANCH=$(printf '%s' "$BRANCH" | tr '/' '-')
+STAMP="$OUT_DIR/.last-$SAFE_BRANCH"
+[ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$HASH" ] && exit 0
+
+CLAUDE_BIN=$(command -v claude || echo "$HOME/.local/bin/claude")
+[ -x "$CLAUDE_BIN" ] || { echo "[fore-feedback] claude CLI를 찾지 못해 건너뜀" >&2; exit 0; }
+
+SHA=$(git rev-parse --short HEAD)
+OUT="$OUT_DIR/$(date +%Y%m%d-%H%M%S)-$SAFE_BRANCH-$SHA.md"
+ROOT=$(git rev-parse --show-toplevel)
+LOG="$OUT_DIR/.hook.log"
+
+PROMPT="아래는 포어(Fore) 프로젝트의 \`git diff $BASE...HEAD\` 결과야 (브랜치: $BRANCH, 커밋: $SHA).
+이 변경에 대해 **디자인, 성능, 속도, UI, UX** 관점에서 한국어로 피드백을 작성해줘.
+- 필요하면 저장소의 파일을 읽어 주변 코드 맥락을 확인해
+- 각 항목은 '좋은 점'과 '개선점'으로 나누고, 개선점은 파일:라인과 구체적인 수정안을 포함해
+- 이번 변경이 만든 문제와 원래부터 있던 문제를 구분해
+- 해당 관점에 변경이 없으면 '해당 없음'이라고 짧게 써
+- CLAUDE.md의 코딩 규칙·디자인 원칙(애플/토스 감성, 다크모드 등) 위반이 있으면 지적해
+- 출력은 마크다운 본문만 (서론·맺음말 없이)"
+
+(
+  export FORE_FEEDBACK_RUNNING=1
+  cd "$ROOT" || exit 0
+  {
+    echo "# 피드백: $BRANCH @ $SHA"
+    echo
+    echo "_$(date '+%Y-%m-%d %H:%M') · git diff $BASE...HEAD_"
+    echo
+    printf '%s\n' "$DIFF" | "$CLAUDE_BIN" -p "$PROMPT" \
+      --allowedTools "Read,Grep,Glob" \
+      --no-session-persistence
+  } > "$OUT.tmp" 2>>"$LOG"
+  if [ $? -eq 0 ] && [ -s "$OUT.tmp" ]; then
+    mv "$OUT.tmp" "$OUT"
+    ln -sf "$OUT" "$OUT_DIR/latest.md"
+    echo "$HASH" > "$STAMP"
+    osascript -e "display notification \"$BRANCH @ $SHA\" with title \"포어 피드백 준비됨\"" >/dev/null 2>&1
+  else
+    echo "[$(date)] $BRANCH@$SHA 피드백 생성 실패:" >> "$LOG"
+    tail -n 5 "$OUT.tmp" >> "$LOG" 2>/dev/null
+    rm -f "$OUT.tmp"
+    osascript -e "display notification \"$LOG 확인\" with title \"포어 피드백 생성 실패\"" >/dev/null 2>&1
+  fi
+) </dev/null >/dev/null 2>&1 &
+
+echo "[fore-feedback] 백그라운드에서 피드백 생성 중 → $OUT_DIR/latest.md"
+exit 0

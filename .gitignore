@@ -25,3 +25,6 @@ Pods/
 .AppleDouble
 .LSOverride
 Thumbs.db
+
+# 커밋 피드백 훅 출력
+.claude/feedback/
