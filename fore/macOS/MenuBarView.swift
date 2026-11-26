@@ -192,6 +192,8 @@ struct MenuBarView: View {
             case .authorized:
                 if viewModel.lists.isEmpty {
                     emptyStateView
+                } else if viewModel.totalFilteredCount == 0 {
+                    allDoneView
                 } else {
                     reminderListView
                 }
@@ -308,6 +310,25 @@ struct MenuBarView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(20)
+    }
+
+    /// 목록은 있지만 남은(또는 오늘 완료한) 미리알림이 없을 때
+    private var allDoneView: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 36))
+                .foregroundStyle(selectedColor)
+            Text("모두 끝냈어요")
+                .font(.callout)
+                .fontWeight(.semibold)
+            Text("새 미리알림은 미리알림 앱에서 추가할 수 있어요")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 20)
     }
 
     // MARK: - 푸터

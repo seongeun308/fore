@@ -95,12 +95,13 @@ final class RemindersViewModel {
             }
         }
 
-        past.sort { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+        past.sort { Self.isOrderedByDueDate($0, $1) }
         today.sort {
             if $0.hasDueTime != $1.hasDueTime { return $0.hasDueTime }
-            return ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast)
+            return Self.isOrderedByDueDate($0, $1)
         }
-        upcoming.sort { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        upcoming.sort { Self.isOrderedByDueDate($0, $1) }
+        undated.sort { Self.isOrderedByTitle($0, $1) }
 
         return ReminderDateSection.displayOrder.compactMap { section in
             let items: [ReminderItem]
@@ -114,8 +115,29 @@ final class RemindersViewModel {
         }
     }
 
+    /// 마감일 순 정렬. 마감일이 같으면 제목·id로 정렬해 다시 불러와도 순서가 바뀌지 않게 한다
+    private static func isOrderedByDueDate(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
+        let l = lhs.dueDate ?? .distantFuture
+        let r = rhs.dueDate ?? .distantFuture
+        if l != r { return l < r }
+        return isOrderedByTitle(lhs, rhs)
+    }
+
+    /// 제목 순 정렬 (같으면 id) — 항상 같은 결과를 내는 안정적인 기준
+    private static func isOrderedByTitle(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
+        switch lhs.title.localizedStandardCompare(rhs.title) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return lhs.id < rhs.id
+        }
+    }
+
     private let service = EventKitService()
     private var changeObservationTask: Task<Void, Never>?
+    private var pendingReloadTask: Task<Void, Never>?
+
+    /// 연속된 변경 알림을 하나로 묶는 대기 시간
+    private static let reloadDebounce: Duration = .milliseconds(200)
 
     enum AuthorizationStatus {
         case notDetermined, authorized, denied
@@ -159,20 +181,42 @@ final class RemindersViewModel {
         changeObservationTask?.cancel()
         changeObservationTask = Task {
             for await _ in service.changesStream() {
-                await loadReminders()
+                scheduleReload()
             }
+        }
+    }
+
+    /// 짧은 시간에 몰린 변경 알림은 마지막 한 번만 다시 불러온다
+    private func scheduleReload() {
+        pendingReloadTask?.cancel()
+        pendingReloadTask = Task {
+            do {
+                try await Task.sleep(for: Self.reloadDebounce)
+            } catch {
+                return // 새 알림이 와서 취소됨
+            }
+            await loadReminders()
         }
     }
 
     // MARK: - 완료 상태 변경
 
+    /// 화면을 먼저 바꾸고(낙관적 업데이트) 저장한다. 저장에 실패하면 원래 상태로 되돌린다
+    /// 저장 후 재조회는 EKEventStoreChanged 알림이 처리한다
     func toggleCompletion(of item: ReminderItem) async {
+        setCompletion(of: item.id, in: item.listID, to: !item.isCompleted)
         do {
             try await service.toggleCompletion(of: item)
-            await loadReminders()
         } catch {
+            setCompletion(of: item.id, in: item.listID, to: item.isCompleted)
             self.error = .saveFailed(underlying: error)
         }
+    }
+
+    private func setCompletion(of id: String, in listID: String, to isCompleted: Bool) {
+        guard let index = remindersByList[listID]?.firstIndex(where: { $0.id == id }) else { return }
+        remindersByList[listID]?[index].isCompleted = isCompleted
+        remindersByList[listID]?[index].completionDate = isCompleted ? Date() : nil
     }
 
     // MARK: - 오류 처리
@@ -182,7 +226,10 @@ final class RemindersViewModel {
         error = nil
     }
 
-    deinit { changeObservationTask?.cancel() }
+    deinit {
+        changeObservationTask?.cancel()
+        pendingReloadTask?.cancel()
+    }
 }
 
 // MARK: - 에러 정의
