@@ -18,6 +18,7 @@ final class RemindersViewModel {
     private(set) var lists: [ReminderList] = [] {
         didSet {
             listColors = Dictionary(lists.map { ($0.id, $0.color) }, uniquingKeysWith: { first, _ in first })
+            listGroups = Self.makeListGroups(from: lists)
             recomputeDerivedState()
         }
     }
@@ -27,31 +28,74 @@ final class RemindersViewModel {
     private(set) var authorizationStatus: AuthorizationStatus = .notDetermined
     private(set) var error: AppError?
 
-    /// 현재 선택된 목록 ID (nil = 전체 보기)
-    var selectedListID: String? {
-        didSet { recomputeDerivedState() }
+    /// 헤더 메뉴에서 고른 대상 (기본: 오늘). 다음 실행 때도 유지되도록 저장한다
+    var selection: ListSelection = RemindersViewModel.loadSelection() {
+        didSet {
+            guard selection != oldValue else { return }
+            UserDefaults.standard.set(selection.storageValue, forKey: Self.selectionKey)
+            recomputeDerivedState()
+        }
+    }
+
+    private static let selectionKey = "selectedList"
+
+    private static func loadSelection() -> ListSelection {
+        UserDefaults.standard.string(forKey: selectionKey)
+            .flatMap(ListSelection.init(storageValue:)) ?? .default
     }
 
     // MARK: - 파생 상태 (데이터가 바뀔 때만 다시 계산)
     // 화면을 그릴 때마다 필터·정렬을 반복하지 않도록 저장해 둔다
 
-    /// 날짜 섹션별로 정렬된 미리알림 (선택한 목록 기준)
+    /// 날짜 섹션별로 정렬된 미리알림 (선택 기준)
     private(set) var sectionedReminders: [ReminderSection] = []
-    /// 선택한 목록에서 아직 완료하지 않은 미리알림 수
+    /// 선택한 대상에서 아직 완료하지 않은 미리알림 수
     private(set) var remainingCount = 0
-    /// 선택한 목록에 표시할 미리알림이 있는지 (오늘 완료한 항목 포함)
+    /// 선택한 대상에 표시할 미리알림이 있는지 (오늘 완료한 항목 포함)
     private(set) var hasVisibleReminders = false
-    /// 목록별 남은 미리알림 수 (선택과 무관 — 드롭다운용)
+    /// 목록별 남은 미리알림 수 (선택과 무관 — 메뉴용)
     private(set) var remainingCountByList: [String: Int] = [:]
-    /// 전체 목록의 남은 미리알림 수 (드롭다운 '전체 보기'용)
-    private(set) var totalRemainingCount = 0
-    /// 오늘까지 해야 하는(기한 지남 + 오늘) 미완료 미리알림 수 — 전체 목록 기준, 메뉴바 아이콘 옆에 표시
-    private(set) var dueTodayRemainingCount = 0
+    /// 스마트 목록별 남은 미리알림 수 (선택과 무관 — 메뉴용)
+    private(set) var remainingCountBySmartList: [SmartList: Int] = [:]
+    /// 계정별로 묶은 목록 (메뉴용)
+    private(set) var listGroups: [ListGroup] = []
     private var listColors: [String: CGColor] = [:]
+
+    /// 오늘까지 해야 하는(기한 지남 + 오늘) 미완료 미리알림 수 — 메뉴바 아이콘 옆에 표시
+    var dueTodayRemainingCount: Int {
+        remainingCountBySmartList[.today] ?? 0
+    }
+
+    /// 계정 하나에 속한 목록 묶음
+    struct ListGroup: Identifiable {
+        let sourceTitle: String
+        let lists: [ReminderList]
+        var id: String { sourceTitle }
+    }
 
     /// 목록 색 조회 (O(1))
     func color(forListID id: String) -> CGColor? {
         listColors[id]
+    }
+
+    /// 현재 선택의 이름
+    var selectionTitle: String {
+        switch selection {
+        case .smart(let smartList):
+            return smartList.title
+        case .list(let id):
+            return lists.first { $0.id == id }?.title ?? SmartList.today.title
+        }
+    }
+
+    /// 현재 선택의 색
+    var selectionColor: CGColor {
+        switch selection {
+        case .smart(let smartList):
+            return smartList.color
+        case .list(let id):
+            return listColors[id] ?? SmartList.all.color
+        }
     }
 
     /// 이 시각(오늘 자정) 이후에 완료된 항목만 표시·조회
@@ -77,8 +121,26 @@ final class RemindersViewModel {
         var id: ReminderDateSection { section }
     }
 
+    private static func makeListGroups(from lists: [ReminderList]) -> [ListGroup] {
+        // EventKit이 준 순서를 유지하면서 계정별로 묶는다
+        var order: [String] = []
+        var grouped: [String: [ReminderList]] = [:]
+        for list in lists {
+            if grouped[list.sourceTitle] == nil { order.append(list.sourceTitle) }
+            grouped[list.sourceTitle, default: []].append(list)
+        }
+        return order.map { ListGroup(sourceTitle: $0, lists: grouped[$0] ?? []) }
+    }
+
     private func recomputeDerivedState() {
+        // 저장해 둔 목록이 삭제됐으면 기본값(오늘)으로 돌아간다. didSet이 다시 계산한다
+        if case .list(let id) = selection, !lists.isEmpty, !lists.contains(where: { $0.id == id }) {
+            selection = .default
+            return
+        }
+
         let cutoff = Self.completedVisibilityCutoff()
+        let tomorrowStart = Calendar.current.date(byAdding: .day, value: 1, to: cutoff)!
         // 완료된 항목은 오늘 완료한 것만 목록에 유지 (자정이 지나면 숨김)
         let visibleByList = remindersByList.mapValues { items in
             items.filter { item in
@@ -87,23 +149,23 @@ final class RemindersViewModel {
                 return completionDate >= cutoff
             }
         }
+        let allVisible = visibleByList.values.flatMap { $0 }
 
         remainingCountByList = visibleByList.mapValues { $0.lazy.filter { !$0.isCompleted }.count }
-        totalRemainingCount = remainingCountByList.values.reduce(0, +)
-
-        let tomorrowStart = Calendar.current.date(byAdding: .day, value: 1, to: cutoff)!
-        dueTodayRemainingCount = visibleByList.values.reduce(0) { count, items in
-            count + items.lazy.filter { item in
-                guard !item.isCompleted, item.hasDueDate, let due = item.dueDate else { return false }
-                return due < tomorrowStart
+        var smartCounts: [SmartList: Int] = [:]
+        for smartList in SmartList.allCases {
+            smartCounts[smartList] = allVisible.lazy.filter {
+                !$0.isCompleted && smartList.includes($0, tomorrowStart: tomorrowStart)
             }.count
         }
+        remainingCountBySmartList = smartCounts
 
         let selectedItems: [ReminderItem]
-        if let id = selectedListID {
+        switch selection {
+        case .smart(let smartList):
+            selectedItems = allVisible.filter { smartList.includes($0, tomorrowStart: tomorrowStart) }
+        case .list(let id):
             selectedItems = visibleByList[id] ?? []
-        } else {
-            selectedItems = visibleByList.values.flatMap { $0 }
         }
         hasVisibleReminders = !selectedItems.isEmpty
         remainingCount = selectedItems.lazy.filter { !$0.isCompleted }.count
