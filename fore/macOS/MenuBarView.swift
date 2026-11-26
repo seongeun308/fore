@@ -14,6 +14,8 @@ struct MenuBarView: View {
     @State private var isHeaderHovered = false
     @State private var isFooterHovered = false
     @State private var collapsedSections: Set<RemindersViewModel.ReminderDateSection> = []
+    /// 목록 내용의 실제 높이 — 스크롤 영역 높이를 정하는 데 쓴다
+    @State private var listContentHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,6 +36,8 @@ struct MenuBarView: View {
     }
 
     private let headerHeight: CGFloat = 44
+    /// 목록이 이보다 길면 스크롤된다
+    private static let maxListHeight: CGFloat = 400
     private static let allListsColor = Color(red: 0.56, green: 0.56, blue: 0.58)
 
     // MARK: - 헤더 (목록 선택)
@@ -241,8 +245,15 @@ struct MenuBarView: View {
                     }
                 }
             }
+            // ScrollView는 자체 높이가 없어 메뉴바 창이 0으로 줄어든다.
+            // 내용 높이를 재서 그만큼(최대 maxListHeight) 높이를 준다
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                listContentHeight = height
+            }
         }
-        .frame(maxHeight: 400)
+        .frame(height: min(listContentHeight, Self.maxListHeight))
     }
 
     private func listColor(for item: ReminderItem) -> Color {
