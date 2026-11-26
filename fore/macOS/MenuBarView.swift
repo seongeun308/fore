@@ -13,7 +13,8 @@ struct MenuBarView: View {
     @Environment(RemindersViewModel.self) private var viewModel
     @State private var isDropdownOpen = false
     @State private var isHeaderHovered = false
-    @State private var collapsedSections: Set<String> = []
+    @State private var isFooterHovered = false
+    @State private var collapsedSections: Set<RemindersViewModel.ReminderDateSection> = []
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -24,7 +25,7 @@ struct MenuBarView: View {
                 Divider()
                 footerView
             }
-            .frame(width: 320)
+            .frame(width: MenuBarLayout.width)
 
             if isDropdownOpen {
                 dropdownView
@@ -32,9 +33,15 @@ struct MenuBarView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .frame(width: 320)
+        .frame(width: MenuBarLayout.width)
         .animation(.easeInOut(duration: 0.15), value: isDropdownOpen)
         .task { await viewModel.initialize() }
+        .task {
+            // 자정이 지나면 '오늘' 섹션과 완료 항목 노출 기준을 다시 계산
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                viewModel.refreshForNewDay()
+            }
+        }
         .alert(
             "오류",
             isPresented: Binding(
@@ -49,15 +56,16 @@ struct MenuBarView: View {
     }
 
     private let headerHeight: CGFloat = 44
+    private static let allListsColor = Color(red: 0.56, green: 0.56, blue: 0.58)
 
     // MARK: - 헤더 (목록 선택 트리거)
 
     private var selectedColor: Color {
         guard let id = viewModel.selectedListID,
-              let list = viewModel.lists.first(where: { $0.id == id }) else {
-            return Color(red: 0.56, green: 0.56, blue: 0.58)
+              let cgColor = viewModel.color(forListID: id) else {
+            return Self.allListsColor
         }
-        return Color(cgColor: list.color)
+        return Color(cgColor: cgColor)
     }
 
     private var selectedTitle: String {
@@ -72,10 +80,11 @@ struct MenuBarView: View {
             }
         } label: {
             HStack(spacing: 0) {
-                HStack(spacing: 6) {
+                HStack(spacing: MenuBarLayout.iconSpacing) {
                     Circle()
                         .fill(selectedColor)
                         .frame(width: 10, height: 10)
+                        .frame(width: MenuBarLayout.iconWidth)
                     Text(selectedTitle)
                         .font(.subheadline)
                         .fontWeight(.semibold)
@@ -84,30 +93,35 @@ struct MenuBarView: View {
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(isDropdownOpen ? 180 : 0))
+                        .padding(.leading, -4)
                 }
                 Spacer()
-                if viewModel.authorizationStatus == .authorized {
-                    if viewModel.totalFilteredCount > 0 {
-                        Text("\(viewModel.totalFilteredCount)")
-                            .font(.caption2)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(selectedColor)
-                            .clipShape(Capsule())
-                    }
+                // 남은(미완료) 개수만 표시
+                if viewModel.authorizationStatus == .authorized, viewModel.remainingCount > 0 {
+                    Text("\(viewModel.remainingCount)")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(selectedColor)
+                        .clipShape(Capsule())
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MenuBarLayout.horizontalPadding)
             .frame(height: headerHeight)
             .background(isHeaderHovered ? Color.primary.opacity(0.04) : Color.clear)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { isHeaderHovered = $0 }
     }
 
     // MARK: - 드롭다운 패널
+
+    /// 드롭다운은 좌우로 8pt 들어가 있으므로 안쪽 여백을 그만큼 줄여 정렬선을 맞춘다
+    private static let dropdownInset: CGFloat = 8
 
     private var dropdownView: some View {
         VStack(spacing: 0) {
@@ -121,33 +135,33 @@ struct MenuBarView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MenuBarLayout.horizontalPadding - Self.dropdownInset)
             .padding(.vertical, 10)
 
-            Divider().padding(.horizontal, 14)
+            Divider()
 
             dropdownItem(
                 id: nil,
-                color: Color(red: 0.56, green: 0.56, blue: 0.58),
+                color: Self.allListsColor,
                 title: "전체 보기",
-                count: viewModel.lists.reduce(0) { $0 + viewModel.count(for: $1) }
+                count: viewModel.totalRemainingCount
             )
 
-            Divider().padding(.horizontal, 14).padding(.vertical, 2)
+            Divider()
 
             ForEach(viewModel.lists) { list in
                 dropdownItem(
                     id: list.id,
                     color: Color(cgColor: list.color),
                     title: list.title,
-                    count: viewModel.count(for: list)
+                    count: viewModel.remainingCountByList[list.id] ?? 0
                 )
             }
         }
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .shadow(color: .black.opacity(0.12), radius: 16, y: 4)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Self.dropdownInset)
     }
 
     private func dropdownItem(id: String?, color: Color, title: String, count: Int) -> some View {
@@ -156,16 +170,18 @@ struct MenuBarView: View {
             viewModel.selectedListID = id
             isDropdownOpen = false
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: MenuBarLayout.iconSpacing) {
                 Circle()
                     .fill(color)
                     .frame(width: 8, height: 8)
+                    .frame(width: MenuBarLayout.iconWidth)
                 Text(title)
                     .font(.callout)
                     .foregroundStyle(.primary)
                 Spacer()
                 Text("\(count)")
                     .font(.callout)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
                 Image(systemName: "checkmark")
                     .font(.system(size: 11, weight: .semibold))
@@ -173,9 +189,10 @@ struct MenuBarView: View {
                     .opacity(isSelected ? 1 : 0)
                     .frame(width: 16)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MenuBarLayout.horizontalPadding - Self.dropdownInset)
             .padding(.vertical, 9)
-            .background(isSelected ? Color.accentColor.opacity(0.05) : Color.clear)
+            .background(isSelected ? Color.accentColor.opacity(0.08) : Color.clear)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -192,7 +209,7 @@ struct MenuBarView: View {
             case .authorized:
                 if viewModel.lists.isEmpty {
                     emptyStateView
-                } else if viewModel.totalFilteredCount == 0 {
+                } else if !viewModel.hasVisibleReminders {
                     allDoneView
                 } else {
                     reminderListView
@@ -206,39 +223,31 @@ struct MenuBarView: View {
     private var reminderListView: some View {
         ScrollView {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                ForEach(viewModel.sectionedReminders, id: \.section.rawValue) { entry in
-                    let sectionKey = entry.section.rawValue
-                    let isCollapsed = collapsedSections.contains(sectionKey)
+                ForEach(viewModel.sectionedReminders) { entry in
+                    let isCollapsed = collapsedSections.contains(entry.section)
                     Section {
                         if !isCollapsed {
                             ForEach(entry.items) { item in
-                                let listColor: Color = {
-                                    let lid = item.listID
-                                    if let list = viewModel.lists.first(where: { $0.id == lid }) {
-                                        return Color(cgColor: list.color)
-                                    }
-                                    return .secondary
-                                }()
                                 ReminderRowView(
                                     item: item,
-                                    listColor: listColor,
+                                    listColor: listColor(for: item),
                                     isInTodaySection: entry.section == .today,
                                     onToggle: { await viewModel.toggleCompletion(of: item) }
                                 )
-                                Divider().padding(.leading, 40)
+                                Divider().padding(.leading, MenuBarLayout.textLeading)
                             }
                         }
                     } header: {
                         dateSectionHeader(
-                            title: sectionKey,
-                            count: entry.items.count,
+                            title: entry.section.rawValue,
+                            count: entry.remainingCount,
                             isCollapsed: isCollapsed
                         ) {
                             withAnimation(.easeInOut(duration: 0.18)) {
                                 if isCollapsed {
-                                    collapsedSections.remove(sectionKey)
+                                    collapsedSections.remove(entry.section)
                                 } else {
-                                    collapsedSections.insert(sectionKey)
+                                    collapsedSections.insert(entry.section)
                                 }
                             }
                         }
@@ -249,27 +258,36 @@ struct MenuBarView: View {
         .frame(maxHeight: 400)
     }
 
+    private func listColor(for item: ReminderItem) -> Color {
+        viewModel.color(forListID: item.listID).map { Color(cgColor: $0) } ?? .secondary
+    }
+
     private func dateSectionHeader(title: String, count: Int, isCollapsed: Bool, onTap: @escaping () -> Void) -> some View {
         Button(action: onTap) {
             HStack(spacing: 4) {
                 Text(title)
-                    .font(.caption2)
+                    .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
                 Spacer()
-                Text("\(count)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                // 남은 개수 (모두 완료한 섹션은 숨김)
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, MenuBarLayout.horizontalPadding)
             .padding(.top, 8)
             .padding(.bottom, 4)
-            .background(.background)
+            // 고정 헤더가 스크롤되는 내용을 가리도록 하되, 팝오버 재질과 어울리게 반투명 바 재질 사용
+            .background(.bar)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -333,24 +351,28 @@ struct MenuBarView: View {
 
     // MARK: - 푸터
 
+    /// 부차적인 동작이므로 목록보다 눈에 덜 띄는 텍스트 행으로 둔다
     private var footerView: some View {
         Button {
             NSWorkspace.shared.open(
                 URL(fileURLWithPath: "/System/Applications/Reminders.app")
             )
         } label: {
-            Text("앱 열기")
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
-                .background(Color.accentColor)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+            HStack(spacing: 4) {
+                Text("미리알림 앱 열기")
+                    .font(.subheadline)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(isFooterHovered ? .primary : .secondary)
+            .padding(.horizontal, MenuBarLayout.horizontalPadding)
+            .padding(.vertical, 10)
+            .background(isFooterHovered ? Color.primary.opacity(0.04) : Color.clear)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .onHover { isFooterHovered = $0 }
     }
 }
 

@@ -5,6 +5,7 @@
 //  Created by 김성은 on 3/19/26.
 //
 
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -14,32 +15,46 @@ import Observation
 /// SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor 설정으로 암묵적 @MainActor 적용
 @Observable
 final class RemindersViewModel {
-    private(set) var lists: [ReminderList] = []
-    private(set) var remindersByList: [String: [ReminderItem]] = [:]
+    private(set) var lists: [ReminderList] = [] {
+        didSet {
+            listColors = Dictionary(lists.map { ($0.id, $0.color) }, uniquingKeysWith: { first, _ in first })
+            recomputeDerivedState()
+        }
+    }
+    private(set) var remindersByList: [String: [ReminderItem]] = [:] {
+        didSet { recomputeDerivedState() }
+    }
     private(set) var authorizationStatus: AuthorizationStatus = .notDetermined
     private(set) var error: AppError?
 
     /// 현재 선택된 목록 ID (nil = 전체 보기)
-    var selectedListID: String?
-
-    /// 선택된 목록으로 필터링된 목록 배열
-    var filteredLists: [ReminderList] {
-        guard let id = selectedListID else { return lists }
-        return lists.filter { $0.id == id }
+    var selectedListID: String? {
+        didSet { recomputeDerivedState() }
     }
 
-    /// 선택된 목록으로 필터링된 미리알림 딕셔너리
-    /// 완료된 항목은 오늘 완료한 것만 목록에 유지 (자정이 지나면 숨김)
-    var filteredRemindersByList: [String: [ReminderItem]] {
-        let base = selectedListID == nil ? remindersByList : remindersByList.filter { $0.key == selectedListID }
-        let cutoff = Self.completedVisibilityCutoff()
-        return base.mapValues { items in
-            items.filter { item in
-                guard item.isCompleted else { return true }
-                guard let completionDate = item.completionDate else { return false }
-                return completionDate >= cutoff
-            }
-        }
+    // MARK: - 파생 상태 (데이터가 바뀔 때만 다시 계산)
+    // 화면을 그릴 때마다 필터·정렬을 반복하지 않도록 저장해 둔다
+
+    /// 날짜 섹션별로 정렬된 미리알림 (선택한 목록 기준)
+    private(set) var sectionedReminders: [ReminderSection] = []
+    /// 선택한 목록에서 아직 완료하지 않은 미리알림 수
+    private(set) var remainingCount = 0
+    /// 선택한 목록에 표시할 미리알림이 있는지 (오늘 완료한 항목 포함)
+    private(set) var hasVisibleReminders = false
+    /// 목록별 남은 미리알림 수 (선택과 무관 — 드롭다운용)
+    private(set) var remainingCountByList: [String: Int] = [:]
+    /// 전체 목록의 남은 미리알림 수 (드롭다운 '전체 보기'용)
+    private(set) var totalRemainingCount = 0
+    private var listColors: [String: CGColor] = [:]
+
+    /// 목록 색 조회 (O(1))
+    func color(forListID id: String) -> CGColor? {
+        listColors[id]
+    }
+
+    /// 자정이 지나면 '오늘' 기준과 완료 항목 노출 기준이 바뀌므로 다시 계산한다
+    func refreshForNewDay() {
+        recomputeDerivedState()
     }
 
     /// 이 시각(오늘 자정) 이후에 완료된 항목만 표시·조회
@@ -47,71 +62,88 @@ final class RemindersViewModel {
         Calendar.current.startOfDay(for: Date())
     }
 
-    /// 현재 표시 중인 미리알림 총 개수
-    var totalFilteredCount: Int {
-        filteredRemindersByList.values.reduce(0) { $0 + $1.count }
-    }
-
-    /// 특정 목록의 표시 중인 미리알림 개수
-    func count(for list: ReminderList) -> Int {
-        filteredRemindersByList[list.id]?.count ?? 0
-    }
-
     /// 날짜 기반 섹션
     enum ReminderDateSection: String, CaseIterable {
-        case past = "이전"
+        case past = "기한 지남"
         case today = "오늘"
         case upcoming = "예정"
-        case undated = "미정"
+        case undated = "날짜 없음"
 
         static let displayOrder: [Self] = [.past, .today, .upcoming, .undated]
     }
 
-    /// 날짜 섹션별로 정렬된 미리알림
-    var sectionedReminders: [(section: ReminderDateSection, items: [ReminderItem])] {
-        let allItems = filteredRemindersByList.values.flatMap { $0 }
+    /// 화면에 그릴 섹션 한 개
+    struct ReminderSection: Identifiable {
+        let section: ReminderDateSection
+        let items: [ReminderItem]
+        let remainingCount: Int
+        var id: ReminderDateSection { section }
+    }
+
+    private func recomputeDerivedState() {
+        let cutoff = Self.completedVisibilityCutoff()
+        // 완료된 항목은 오늘 완료한 것만 목록에 유지 (자정이 지나면 숨김)
+        let visibleByList = remindersByList.mapValues { items in
+            items.filter { item in
+                guard item.isCompleted else { return true }
+                guard let completionDate = item.completionDate else { return false }
+                return completionDate >= cutoff
+            }
+        }
+
+        remainingCountByList = visibleByList.mapValues { $0.lazy.filter { !$0.isCompleted }.count }
+        totalRemainingCount = remainingCountByList.values.reduce(0, +)
+
+        let selectedItems: [ReminderItem]
+        if let id = selectedListID {
+            selectedItems = visibleByList[id] ?? []
+        } else {
+            selectedItems = visibleByList.values.flatMap { $0 }
+        }
+        hasVisibleReminders = !selectedItems.isEmpty
+        remainingCount = selectedItems.lazy.filter { !$0.isCompleted }.count
+        sectionedReminders = Self.makeSections(from: selectedItems)
+    }
+
+    private static func makeSections(from allItems: [ReminderItem]) -> [ReminderSection] {
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: Date())
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart)!
 
-        var past: [ReminderItem] = []
-        var today: [ReminderItem] = []
-        var upcoming: [ReminderItem] = []
-        var undated: [ReminderItem] = []
-
+        var buckets: [ReminderDateSection: [ReminderItem]] = [:]
         for item in allItems {
-            if !item.hasDueDate {
-                undated.append(item)
-            } else if let due = item.dueDate {
+            let section: ReminderDateSection
+            if item.hasDueDate, let due = item.dueDate {
                 if due < todayStart {
-                    past.append(item)
+                    section = .past
                 } else if due < tomorrowStart {
-                    today.append(item)
+                    section = .today
                 } else {
-                    upcoming.append(item)
+                    section = .upcoming
                 }
             } else {
-                undated.append(item)
+                section = .undated
             }
+            buckets[section, default: []].append(item)
         }
-
-        past.sort { Self.isOrderedByDueDate($0, $1) }
-        today.sort {
-            if $0.hasDueTime != $1.hasDueTime { return $0.hasDueTime }
-            return Self.isOrderedByDueDate($0, $1)
-        }
-        upcoming.sort { Self.isOrderedByDueDate($0, $1) }
-        undated.sort { Self.isOrderedByTitle($0, $1) }
 
         return ReminderDateSection.displayOrder.compactMap { section in
-            let items: [ReminderItem]
-            switch section {
-            case .past: items = past
-            case .today: items = today
-            case .upcoming: items = upcoming
-            case .undated: items = undated
+            guard var items = buckets[section], !items.isEmpty else { return nil }
+            items.sort { lhs, rhs in
+                // 완료한 항목은 섹션 아래쪽으로
+                if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
+                switch section {
+                case .today:
+                    if lhs.hasDueTime != rhs.hasDueTime { return lhs.hasDueTime }
+                    return isOrderedByDueDate(lhs, rhs)
+                case .past, .upcoming:
+                    return isOrderedByDueDate(lhs, rhs)
+                case .undated:
+                    return isOrderedByTitle(lhs, rhs)
+                }
             }
-            return items.isEmpty ? nil : (section, items)
+            let remaining = items.lazy.filter { !$0.isCompleted }.count
+            return ReminderSection(section: section, items: items, remainingCount: remaining)
         }
     }
 
@@ -214,9 +246,12 @@ final class RemindersViewModel {
     }
 
     private func setCompletion(of id: String, in listID: String, to isCompleted: Bool) {
-        guard let index = remindersByList[listID]?.firstIndex(where: { $0.id == id }) else { return }
-        remindersByList[listID]?[index].isCompleted = isCompleted
-        remindersByList[listID]?[index].completionDate = isCompleted ? Date() : nil
+        guard var items = remindersByList[listID],
+              let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].isCompleted = isCompleted
+        items[index].completionDate = isCompleted ? Date() : nil
+        // 한 번에 대입해 파생 상태 재계산이 한 번만 일어나게 한다
+        remindersByList[listID] = items
     }
 
     // MARK: - 오류 처리

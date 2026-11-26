@@ -42,9 +42,10 @@ actor EventKitService {
             calendars: calendars
         )
 
-        let incomplete = try await fetchReminders(matching: incompletePredicate)
-        let completed = try await fetchReminders(matching: completedPredicate)
-        return incomplete + completed
+        // 두 조회는 서로 독립적이므로 동시에 요청한다
+        async let incomplete = fetchReminders(matching: incompletePredicate)
+        async let completed = fetchReminders(matching: completedPredicate)
+        return try await incomplete + completed
     }
 
     private func fetchReminders(matching predicate: NSPredicate) async throws -> [ReminderItem] {

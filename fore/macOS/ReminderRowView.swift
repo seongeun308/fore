@@ -17,42 +17,6 @@ struct ReminderRowView: View {
 
     @State private var isHovered = false
 
-    private func formatDueDate(_ date: Date) -> String {
-        let calendar = Calendar.current
-        let now = Date()
-
-        // 시간만 있는 경우
-        if item.hasDueTime && !item.hasDueDate {
-            let f = DateFormatter()
-            f.dateFormat = "HH:mm"
-            return f.string(from: date)
-        }
-
-        // 날짜만 있는 경우
-        if item.hasDueDate && !item.hasDueTime {
-            if calendar.isDateInToday(date) { return "오늘" }
-            if calendar.isDateInTomorrow(date) { return "내일" }
-            if let morae = calendar.date(byAdding: .day, value: 2, to: calendar.startOfDay(for: now)),
-               calendar.isDate(date, inSameDayAs: morae) { return "모레" }
-            let f = DateFormatter()
-            f.dateFormat = "yy.M.d"
-            return f.string(from: date)
-        }
-
-        // 날짜 + 시간
-        let timeFormatter = DateFormatter()
-        timeFormatter.dateFormat = "HH:mm"
-        let timeStr = timeFormatter.string(from: date)
-
-        if calendar.isDateInToday(date) { return "오늘 \(timeStr)" }
-        if calendar.isDateInTomorrow(date) { return "내일 \(timeStr)" }
-        if let morae = calendar.date(byAdding: .day, value: 2, to: calendar.startOfDay(for: now)),
-           calendar.isDate(date, inSameDayAs: morae) { return "모레 \(timeStr)" }
-        let f = DateFormatter()
-        f.dateFormat = "yy.M.d HH:mm"
-        return f.string(from: date)
-    }
-
     /// 행 전체가 완료 토글 버튼 — 호버 하이라이트가 가리키는 영역과 실제 클릭 영역을 일치시킨다
     var body: some View {
         Button {
@@ -68,10 +32,12 @@ struct ReminderRowView: View {
     }
 
     private var rowContent: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: MenuBarLayout.iconSpacing) {
+            // 체크 원을 목록 색으로 칠해 '전체 보기'에서도 어느 목록인지 알 수 있게 한다
             Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(Color.secondary)
-                .font(.system(size: 14))
+                .font(.system(size: 15))
+                .foregroundStyle(listColor.opacity(item.isCompleted ? 0.6 : 1))
+                .frame(width: MenuBarLayout.iconWidth)
 
             Text(item.title)
                 .font(.callout)
@@ -79,26 +45,32 @@ struct ReminderRowView: View {
                 .foregroundStyle(item.isCompleted ? .secondary : .primary)
                 .lineLimit(2)
 
-            Spacer()
+            Spacer(minLength: 8)
 
-            if let due = item.dueDate {
-                if isInTodaySection && !item.hasDueTime {
-                    // 오늘 섹션 + 시간 없음: 날짜 숨김
-                } else {
-                    let label = isInTodaySection
-                        ? { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: due) }()
-                        : formatDueDate(due)
-                    Text(label)
-                        .font(.caption2)
-                        .foregroundStyle(due < Date() && !item.isCompleted ? Color.red : Color.secondary)
-                        .lineLimit(1)
-                }
+            if let label = dueLabel, let due = item.dueDate {
+                Text(label)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(due < Date() && !item.isCompleted ? Color.red : Color.secondary)
+                    .lineLimit(1)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, MenuBarLayout.horizontalPadding)
+        .padding(.vertical, 8)
         .background(isHovered ? Color.primary.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
+    }
+
+    /// 오른쪽 마감일 표기. 오늘 섹션은 시간만, 시간 없는 오늘 항목은 표시하지 않는다
+    private var dueLabel: String? {
+        guard let due = item.dueDate else { return nil }
+        if isInTodaySection {
+            return item.hasDueTime ? DueDateFormatter.timeString(from: due) : nil
+        }
+        if item.hasDueTime && !item.hasDueDate {
+            return DueDateFormatter.timeString(from: due)
+        }
+        return DueDateFormatter.string(from: due, includesTime: item.hasDueTime)
     }
 }
 
@@ -110,7 +82,7 @@ struct ReminderRowView: View {
             isInTodaySection: false,
             onToggle: {}
         )
-        Divider().padding(.leading, 40)
+        Divider().padding(.leading, MenuBarLayout.textLeading)
         ReminderRowView(
             item: .previewCompleted,
             listColor: .blue,
