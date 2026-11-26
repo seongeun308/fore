@@ -32,14 +32,19 @@ final class RemindersViewModel {
     /// 완료된 항목은 오늘 완료한 것만 목록에 유지 (자정이 지나면 숨김)
     var filteredRemindersByList: [String: [ReminderItem]] {
         let base = selectedListID == nil ? remindersByList : remindersByList.filter { $0.key == selectedListID }
-        let todayStart = Calendar.current.startOfDay(for: Date())
+        let cutoff = Self.completedVisibilityCutoff()
         return base.mapValues { items in
             items.filter { item in
                 guard item.isCompleted else { return true }
                 guard let completionDate = item.completionDate else { return false }
-                return completionDate >= todayStart
+                return completionDate >= cutoff
             }
         }
+    }
+
+    /// 이 시각(오늘 자정) 이후에 완료된 항목만 표시·조회
+    private static func completedVisibilityCutoff() -> Date {
+        Calendar.current.startOfDay(for: Date())
     }
 
     /// 현재 표시 중인 미리알림 총 개수
@@ -138,11 +143,11 @@ final class RemindersViewModel {
         do {
             let fetchedLists = await service.fetchAllLists()
             lists = fetchedLists
-            var byList: [String: [ReminderItem]] = [:]
-            for list in fetchedLists {
-                byList[list.id] = try await service.fetchReminders(in: list)
-            }
-            remindersByList = byList
+            let items = try await service.fetchReminders(
+                in: fetchedLists,
+                completedSince: Self.completedVisibilityCutoff()
+            )
+            remindersByList = Dictionary(grouping: items, by: \.listID)
         } catch {
             self.error = .fetchFailed(underlying: error)
         }

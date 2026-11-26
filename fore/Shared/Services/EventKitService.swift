@@ -25,15 +25,35 @@ actor EventKitService {
         store.calendars(for: .reminder).map(ReminderList.init)
     }
 
-    func fetchReminders(in list: ReminderList) async throws -> [ReminderItem] {
-        guard let calendar = store.calendar(withIdentifier: list.id) else { return [] }
-        let predicate = store.predicateForReminders(in: [calendar])
+    /// 미완료 항목 전체와 `cutoff` 이후 완료된 항목만 조회
+    /// 오래전에 완료된 항목까지 전부 불러오지 않도록 두 개의 predicate로 나눠 조회한다
+    func fetchReminders(in lists: [ReminderList], completedSince cutoff: Date) async throws -> [ReminderItem] {
+        let calendars = lists.compactMap { store.calendar(withIdentifier: $0.id) }
+        guard !calendars.isEmpty else { return [] }
+
+        let incompletePredicate = store.predicateForIncompleteReminders(
+            withDueDateStarting: nil,
+            ending: nil,
+            calendars: calendars
+        )
+        let completedPredicate = store.predicateForCompletedReminders(
+            withCompletionDateStarting: cutoff,
+            ending: nil,
+            calendars: calendars
+        )
+
+        let incomplete = try await fetchReminders(matching: incompletePredicate)
+        let completed = try await fetchReminders(matching: completedPredicate)
+        return incomplete + completed
+    }
+
+    private func fetchReminders(matching predicate: NSPredicate) async throws -> [ReminderItem] {
         let ekReminders = try await withCheckedThrowingContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
                 continuation.resume(returning: reminders ?? [])
             }
         }
-        // Map to ReminderItem in actor-isolated context
+        // actor 격리 컨텍스트에서 ReminderItem으로 변환
         return ekReminders.map(ReminderItem.init)
     }
 
