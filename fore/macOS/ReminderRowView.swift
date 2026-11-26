@@ -14,7 +14,6 @@ struct ReminderRowView: View {
     let listColor: Color
     let isInTodaySection: Bool
     let onToggle: () async -> Void
-    let onDelete: () async -> Void
 
     @State private var isHovered = false
 
@@ -92,11 +91,6 @@ struct ReminderRowView: View {
         .background(isHovered ? Color.primary.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .contextMenu {
-            Button("삭제", role: .destructive) {
-                Task { await onDelete() }
-            }
-        }
     }
 }
 
@@ -106,16 +100,14 @@ struct ReminderRowView: View {
             item: .preview,
             listColor: .blue,
             isInTodaySection: false,
-            onToggle: {},
-            onDelete: {}
+            onToggle: {}
         )
         Divider().padding(.leading, 40)
         ReminderRowView(
             item: .previewCompleted,
             listColor: .blue,
             isInTodaySection: false,
-            onToggle: {},
-            onDelete: {}
+            onToggle: {}
         )
     }
     .frame(width: 320)

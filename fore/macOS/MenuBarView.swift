@@ -14,7 +14,6 @@ struct MenuBarView: View {
     @State private var isDropdownOpen = false
     @State private var isHeaderHovered = false
     @State private var collapsedSections: Set<String> = []
-    @State private var isAddingReminder = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -222,8 +221,7 @@ struct MenuBarView: View {
                                     item: item,
                                     listColor: listColor,
                                     isInTodaySection: entry.section == .today,
-                                    onToggle: { await viewModel.toggleCompletion(of: item) },
-                                    onDelete: { await viewModel.deleteReminder(item) }
+                                    onToggle: { await viewModel.toggleCompletion(of: item) }
                                 )
                                 Divider().padding(.leading, 40)
                             }
@@ -315,41 +313,23 @@ struct MenuBarView: View {
     // MARK: - 푸터
 
     private var footerView: some View {
-        Group {
-            if isAddingReminder {
-                AddReminderView(onDismiss: { isAddingReminder = false })
-            } else {
-                HStack(spacing: 8) {
-                    footerButton(title: "+ 추가", style: .secondary) {
-                        isAddingReminder = true
-                    }
-                    footerButton(title: "앱 열기", style: .accent) {
-                        NSWorkspace.shared.open(
-                            URL(fileURLWithPath: "/System/Applications/Reminders.app")
-                        )
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-            }
-        }
-        .animation(.easeInOut(duration: 0.15), value: isAddingReminder)
-    }
-
-    private enum FooterButtonStyle { case secondary, accent }
-
-    private func footerButton(title: String, style: FooterButtonStyle, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
+        Button {
+            NSWorkspace.shared.open(
+                URL(fileURLWithPath: "/System/Applications/Reminders.app")
+            )
+        } label: {
+            Text("앱 열기")
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .foregroundStyle(style == .accent ? .white : .primary)
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
-                .background(style == .accent ? Color.accentColor : Color.primary.opacity(0.07))
+                .background(Color.accentColor)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 
