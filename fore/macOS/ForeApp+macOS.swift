@@ -11,9 +11,11 @@ import SwiftUI
 extension foreApp {
     /// macOS MenuBarExtra 씬 — Dock 아이콘 없이 메뉴바에만 표시
     var macOSScene: some Scene {
-        MenuBarExtra("포어", systemImage: "checkmark.circle") {
+        MenuBarExtra {
             MenuBarView()
                 .environment(viewModel)
+        } label: {
+            MenuBarLabel(count: viewModel.dueTodayRemainingCount)
         }
         .menuBarExtraStyle(.window)
     }

@@ -45,16 +45,13 @@ final class RemindersViewModel {
     private(set) var remainingCountByList: [String: Int] = [:]
     /// 전체 목록의 남은 미리알림 수 (드롭다운 '전체 보기'용)
     private(set) var totalRemainingCount = 0
+    /// 오늘까지 해야 하는(기한 지남 + 오늘) 미완료 미리알림 수 — 전체 목록 기준, 메뉴바 아이콘 옆에 표시
+    private(set) var dueTodayRemainingCount = 0
     private var listColors: [String: CGColor] = [:]
 
     /// 목록 색 조회 (O(1))
     func color(forListID id: String) -> CGColor? {
         listColors[id]
-    }
-
-    /// 자정이 지나면 '오늘' 기준과 완료 항목 노출 기준이 바뀌므로 다시 계산한다
-    func refreshForNewDay() {
-        recomputeDerivedState()
     }
 
     /// 이 시각(오늘 자정) 이후에 완료된 항목만 표시·조회
@@ -93,6 +90,14 @@ final class RemindersViewModel {
 
         remainingCountByList = visibleByList.mapValues { $0.lazy.filter { !$0.isCompleted }.count }
         totalRemainingCount = remainingCountByList.values.reduce(0, +)
+
+        let tomorrowStart = Calendar.current.date(byAdding: .day, value: 1, to: cutoff)!
+        dueTodayRemainingCount = visibleByList.values.reduce(0) { count, items in
+            count + items.lazy.filter { item in
+                guard !item.isCompleted, item.hasDueDate, let due = item.dueDate else { return false }
+                return due < tomorrowStart
+            }.count
+        }
 
         let selectedItems: [ReminderItem]
         if let id = selectedListID {
@@ -177,7 +182,12 @@ final class RemindersViewModel {
 
     // MARK: - 초기화
 
+    /// 앱 시작 시 한 번 호출된다. 메뉴바 아이콘의 개수를 보여주려면 팝오버를 열기 전에 데이터가 있어야 한다
+    /// 권한이 없던 상태라면 팝오버를 열 때 다시 호출되어 시스템 설정에서 허용했는지 재확인한다
     func initialize() async {
+        guard authorizationStatus != .authorized, !isInitializing else { return }
+        isInitializing = true
+        defer { isInitializing = false }
         do {
             let granted = try await service.requestAccess()
             authorizationStatus = granted ? .authorized : .denied
@@ -190,6 +200,8 @@ final class RemindersViewModel {
             self.error = .accessDenied
         }
     }
+
+    private var isInitializing = false
 
     // MARK: - 데이터 로드
 
@@ -216,7 +228,17 @@ final class RemindersViewModel {
                 scheduleReload()
             }
         }
+        // 자정이 지나면 '오늘' 기준과 완료 항목 노출 기준이 바뀐다.
+        // 팝오버가 닫혀 있어도 메뉴바 개수가 맞도록 뷰가 아닌 여기서 감시한다
+        dayChangeObservationTask?.cancel()
+        dayChangeObservationTask = Task {
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                recomputeDerivedState()
+            }
+        }
     }
+
+    private var dayChangeObservationTask: Task<Void, Never>?
 
     /// 짧은 시간에 몰린 변경 알림은 마지막 한 번만 다시 불러온다
     private func scheduleReload() {
@@ -264,6 +286,7 @@ final class RemindersViewModel {
     deinit {
         changeObservationTask?.cancel()
         pendingReloadTask?.cancel()
+        dayChangeObservationTask?.cancel()
     }
 }
 
