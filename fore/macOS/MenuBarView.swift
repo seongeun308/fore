@@ -11,54 +11,32 @@ import SwiftUI
 /// 메뉴바 팝오버의 루트 뷰
 struct MenuBarView: View {
     @Environment(RemindersViewModel.self) private var viewModel
-    @State private var isDropdownOpen = false
     @State private var isHeaderHovered = false
     @State private var isFooterHovered = false
     @State private var collapsedSections: Set<RemindersViewModel.ReminderDateSection> = []
 
     var body: some View {
-        ZStack(alignment: .top) {
-            VStack(spacing: 0) {
-                headerView
+        VStack(spacing: 0) {
+            headerView
+            Divider()
+            if let error = viewModel.error {
+                errorBanner(message: error.localizedDescription)
                 Divider()
-                contentView
-                Divider()
-                footerView
             }
-            .frame(width: MenuBarLayout.width)
-
-            if isDropdownOpen {
-                dropdownView
-                    .padding(.top, headerHeight)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
+            contentView
+            Divider()
+            footerView
         }
         .frame(width: MenuBarLayout.width)
-        .animation(.easeInOut(duration: 0.15), value: isDropdownOpen)
+        .animation(.easeInOut(duration: 0.15), value: viewModel.error != nil)
+        // 앱 시작 시 이미 초기화된다. 권한이 없던 경우에만 열 때마다 다시 확인한다
         .task { await viewModel.initialize() }
-        .task {
-            // 자정이 지나면 '오늘' 섹션과 완료 항목 노출 기준을 다시 계산
-            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
-                viewModel.refreshForNewDay()
-            }
-        }
-        .alert(
-            "오류",
-            isPresented: Binding(
-                get: { viewModel.error != nil },
-                set: { if !$0 { viewModel.dismissError() } }
-            )
-        ) {
-            Button("확인", role: .cancel) {}
-        } message: {
-            Text(viewModel.error?.localizedDescription ?? "")
-        }
     }
 
     private let headerHeight: CGFloat = 44
     private static let allListsColor = Color(red: 0.56, green: 0.56, blue: 0.58)
 
-    // MARK: - 헤더 (목록 선택 트리거)
+    // MARK: - 헤더 (목록 선택)
 
     private var selectedColor: Color {
         guard let id = viewModel.selectedListID,
@@ -74,127 +52,136 @@ struct MenuBarView: View {
     }
 
     private var headerView: some View {
-        Button {
-            if viewModel.authorizationStatus == .authorized, !viewModel.lists.isEmpty {
-                isDropdownOpen.toggle()
-            }
-        } label: {
-            HStack(spacing: 0) {
-                HStack(spacing: MenuBarLayout.iconSpacing) {
-                    Circle()
-                        .fill(selectedColor)
-                        .frame(width: 10, height: 10)
-                        .frame(width: MenuBarLayout.iconWidth)
-                    Text(selectedTitle)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isDropdownOpen ? 180 : 0))
-                        .padding(.leading, -4)
-                }
-                Spacer()
-                // 남은(미완료) 개수만 표시
-                if viewModel.authorizationStatus == .authorized, viewModel.remainingCount > 0 {
-                    Text("\(viewModel.remainingCount)")
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(selectedColor)
-                        .clipShape(Capsule())
-                }
-            }
-            .padding(.horizontal, MenuBarLayout.horizontalPadding)
-            .frame(height: headerHeight)
-            .background(isHeaderHovered ? Color.primary.opacity(0.04) : Color.clear)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHeaderHovered = $0 }
-    }
-
-    // MARK: - 드롭다운 패널
-
-    /// 드롭다운은 좌우로 8pt 들어가 있으므로 안쪽 여백을 그만큼 줄여 정렬선을 맞춘다
-    private static let dropdownInset: CGFloat = 8
-
-    private var dropdownView: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("목록 선택")
-                    .font(.subheadline)
+        HStack(spacing: 0) {
+            listMenu
+            Spacer()
+            // 남은(미완료) 개수만 표시
+            if viewModel.authorizationStatus == .authorized, viewModel.remainingCount > 0 {
+                Text("\(viewModel.remainingCount)")
+                    .font(.caption2)
                     .fontWeight(.semibold)
-                Spacer()
-                Button("닫기") { isDropdownOpen = false }
-                    .font(.subheadline)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
-            }
-            .padding(.horizontal, MenuBarLayout.horizontalPadding - Self.dropdownInset)
-            .padding(.vertical, 10)
-
-            Divider()
-
-            dropdownItem(
-                id: nil,
-                color: Self.allListsColor,
-                title: "전체 보기",
-                count: viewModel.totalRemainingCount
-            )
-
-            Divider()
-
-            ForEach(viewModel.lists) { list in
-                dropdownItem(
-                    id: list.id,
-                    color: Color(cgColor: list.color),
-                    title: list.title,
-                    count: viewModel.remainingCountByList[list.id] ?? 0
-                )
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(selectedColor)
+                    .clipShape(Capsule())
             }
         }
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.12), radius: 16, y: 4)
-        .padding(.horizontal, Self.dropdownInset)
+        .padding(.horizontal, MenuBarLayout.horizontalPadding)
+        .frame(height: headerHeight)
     }
 
-    private func dropdownItem(id: String?, color: Color, title: String, count: Int) -> some View {
-        let isSelected = viewModel.selectedListID == id
-        return Button {
-            viewModel.selectedListID = id
-            isDropdownOpen = false
+    /// macOS 기본 메뉴 — 바깥 클릭으로 닫기, 키보드 이동, 체크 표시를 시스템이 처리한다
+    private var listMenu: some View {
+        @Bindable var viewModel = viewModel
+        return Menu {
+            Picker("목록", selection: $viewModel.selectedListID) {
+                Section {
+                    listMenuItem(
+                        title: "전체 보기",
+                        color: Self.allListsColor,
+                        count: viewModel.totalRemainingCount
+                    )
+                    .tag(String?.none)
+                }
+                Section {
+                    ForEach(viewModel.lists) { list in
+                        listMenuItem(
+                            title: list.title,
+                            color: Color(cgColor: list.color),
+                            count: viewModel.remainingCountByList[list.id] ?? 0
+                        )
+                        .tag(Optional(list.id))
+                    }
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
         } label: {
             HStack(spacing: MenuBarLayout.iconSpacing) {
                 Circle()
-                    .fill(color)
-                    .frame(width: 8, height: 8)
+                    .fill(selectedColor)
+                    .frame(width: 10, height: 10)
                     .frame(width: MenuBarLayout.iconWidth)
-                Text(title)
-                    .font(.callout)
+                Text(selectedTitle)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
                     .foregroundStyle(.primary)
-                Spacer()
-                Text("\(count)")
-                    .font(.callout)
-                    .monospacedDigit()
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .opacity(isSelected ? 1 : 0)
-                    .frame(width: 16)
+                    .padding(.leading, -4)
             }
-            .padding(.horizontal, MenuBarLayout.horizontalPadding - Self.dropdownInset)
-            .padding(.vertical, 9)
-            .background(isSelected ? Color.accentColor.opacity(0.08) : Color.clear)
+            .padding(.vertical, 4)
+            .padding(.trailing, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(isHeaderHovered ? Color.primary.opacity(0.06) : Color.clear)
+                    .padding(.leading, -4)
+            )
             .contentShape(Rectangle())
         }
+        .menuStyle(.button)
         .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { isHeaderHovered = $0 }
+        .disabled(viewModel.authorizationStatus != .authorized || viewModel.lists.isEmpty)
+        .accessibilityLabel("목록 선택, 현재 \(selectedTitle)")
+    }
+
+    private func listMenuItem(title: String, color: Color, count: Int) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            // 메뉴 항목 아이콘은 템플릿으로 칠해지므로 색이 유지되는 비트맵 점을 쓴다
+            Image(nsImage: Self.colorDot(color))
+        }
+        .badge(count)
+    }
+
+    private static func colorDot(_ color: Color) -> NSImage {
+        let nsColor = NSColor(color)
+        let image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+            nsColor.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }
+
+    // MARK: - 오류 배너
+
+    /// 메뉴바 창 위에 모달 알림창을 띄우지 않고 목록 위에 한 줄로 알린다
+    private func errorBanner(message: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: MenuBarLayout.iconSpacing) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12))
+                .foregroundStyle(.orange)
+                .frame(width: MenuBarLayout.iconWidth)
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button {
+                viewModel.dismissError()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("오류 닫기")
+        }
+        .padding(.horizontal, MenuBarLayout.horizontalPadding)
+        .padding(.vertical, 8)
+        .background(Color.orange.opacity(0.12))
+        .transition(.opacity)
     }
 
     // MARK: - 컨텐츠
