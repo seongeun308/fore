@@ -1,6 +1,6 @@
 ---
-name: feedback
-description: main 대비 변경(또는 지정한 범위)에 대해 디자인·성능·속도·UI·UX 관점의 피드백을 작성한다. 사용자가 /feedback을 입력했을 때만 실행.
+name: ux-review
+description: main 대비 변경(또는 지정한 범위)에 대해 디자인·성능·속도·UI·UX 관점의 피드백을 작성한다. 사용자가 /ux-review를 입력했을 때만 실행.
 argument-hint: "[범위: 비우면 main 대비 전체 | 마지막 커밋 | 미커밋 | 파일·폴더 이름 | 커밋 SHA]"
 disable-model-invocation: true
 ---
