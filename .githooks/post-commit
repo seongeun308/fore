@@ -9,9 +9,16 @@
 [ -n "$FORE_SKIP_FEEDBACK" ] && exit 0
 [ -n "$FORE_FEEDBACK_RUNNING" ] && exit 0   # 재귀 실행 방지
 
-BASE="${FORE_FEEDBACK_BASE:-main}"
+# 로컬 main이 오래됐을 수 있으므로 origin/main을 우선 사용
+if [ -n "$FORE_FEEDBACK_BASE" ]; then
+  BASE="$FORE_FEEDBACK_BASE"
+elif git rev-parse --verify --quiet origin/main >/dev/null; then
+  BASE=origin/main
+else
+  BASE=main
+fi
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-[ "$BRANCH" = "$BASE" ] && exit 0
+[ "$BRANCH" = "main" ] && exit 0
 git rev-parse --verify --quiet "$BASE" >/dev/null || exit 0
 
 DIFF=$(git diff "$BASE"...HEAD)
