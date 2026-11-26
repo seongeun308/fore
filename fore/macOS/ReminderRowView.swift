@@ -53,16 +53,25 @@ struct ReminderRowView: View {
         return f.string(from: date)
     }
 
+    /// 행 전체가 완료 토글 버튼 — 호버 하이라이트가 가리키는 영역과 실제 클릭 영역을 일치시킨다
     var body: some View {
+        Button {
+            Task { await onToggle() }
+        } label: {
+            rowContent
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(item.isCompleted ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(item.isCompleted ? "완료 취소" : "완료로 표시")
+    }
+
+    private var rowContent: some View {
         HStack(alignment: .center, spacing: 10) {
-            Button {
-                Task { await onToggle() }
-            } label: {
-                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(Color.secondary)
-                    .font(.system(size: 14))
-            }
-            .buttonStyle(.plain)
+            Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(Color.secondary)
+                .font(.system(size: 14))
 
             Text(item.title)
                 .font(.callout)
@@ -90,7 +99,6 @@ struct ReminderRowView: View {
         .padding(.vertical, 10)
         .background(isHovered ? Color.primary.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
     }
 }
 
