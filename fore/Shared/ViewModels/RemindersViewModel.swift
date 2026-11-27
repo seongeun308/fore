@@ -113,16 +113,31 @@ final class RemindersViewModel {
         static let displayOrder: [Self] = [.past, .today, .upcoming, .undated]
     }
 
-    /// 화면에 그릴 섹션 한 개
+    /// 화면에 그릴 섹션 한 개 — 날짜 구역, 목록 구역('전체'), 또는 제목 없는 단일 구역(일반 목록)
     struct ReminderSection: Identifiable {
-        let section: ReminderDateSection
+        let id: String
+        /// 비어 있으면 섹션 헤더를 그리지 않는다
+        let title: String
+        /// 목록 구역이면 목록 색 (헤더에 점으로 표시)
+        let color: CGColor?
         let items: [ReminderItem]
         let remainingCount: Int
-        var id: ReminderDateSection { section }
+
+        var showsHeader: Bool { !title.isEmpty }
+        /// '오늘' 날짜 구역인지 — 이 구역의 행은 날짜 없이 시간만 표시한다
+        var isTodaySection: Bool { id == "date:\(ReminderDateSection.today)" }
+
+        init(id: String, title: String, color: CGColor? = nil, items: [ReminderItem]) {
+            self.id = id
+            self.title = title
+            self.color = color
+            self.items = items
+            self.remainingCount = items.lazy.filter { !$0.isCompleted }.count
+        }
     }
 
     private static func makeListGroups(from lists: [ReminderList]) -> [ListGroup] {
-        // EventKit이 준 순서를 유지하면서 계정별로 묶는다
+        // 표시 순서(iCloud 먼저 → 계정 이름 → 목록 이름)로 정렬된 lists를 계정별로 묶는다
         var order: [String] = []
         var grouped: [String: [ReminderList]] = [:]
         for list in lists {
@@ -169,10 +184,38 @@ final class RemindersViewModel {
         }
         hasVisibleReminders = !selectedItems.isEmpty
         remainingCount = selectedItems.lazy.filter { !$0.isCompleted }.count
-        sectionedReminders = Self.makeSections(from: selectedItems)
+        sectionedReminders = makeSections(for: selection, items: selectedItems)
     }
 
-    private static func makeSections(from allItems: [ReminderItem]) -> [ReminderSection] {
+    // MARK: - 섹션 구성과 정렬
+    //
+    // 시간에 관한 스마트 목록(오늘·예정·중요): 날짜 구역 + 시간 기준 정렬
+    // 목록 단위 화면(전체·일반 목록): 미리알림 앱처럼 생성일 순
+    // 어느 화면이든 완료한 항목은 구역 맨 아래로 내린다
+
+    private func makeSections(for selection: ListSelection, items: [ReminderItem]) -> [ReminderSection] {
+        switch selection {
+        case .smart(.all):
+            // 목록 순서대로 목록 이름을 구역 제목으로
+            let byList = Dictionary(grouping: items, by: \.listID)
+            return lists.compactMap { list in
+                guard let listItems = byList[list.id], !listItems.isEmpty else { return nil }
+                return ReminderSection(
+                    id: "list:\(list.id)",
+                    title: list.title,
+                    color: list.color,
+                    items: listItems.sorted(by: Self.isOrderedByCreation)
+                )
+            }
+        case .list(let id):
+            guard !items.isEmpty else { return [] }
+            return [ReminderSection(id: "list:\(id)", title: "", items: items.sorted(by: Self.isOrderedByCreation))]
+        case .smart:
+            return Self.makeDateSections(from: items)
+        }
+    }
+
+    private static func makeDateSections(from allItems: [ReminderItem]) -> [ReminderSection] {
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: Date())
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart)!
@@ -195,40 +238,48 @@ final class RemindersViewModel {
         }
 
         return ReminderDateSection.displayOrder.compactMap { section in
-            guard var items = buckets[section], !items.isEmpty else { return nil }
-            items.sort { lhs, rhs in
-                // 완료한 항목은 섹션 아래쪽으로
-                if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
-                switch section {
-                case .today:
-                    if lhs.hasDueTime != rhs.hasDueTime { return lhs.hasDueTime }
-                    return isOrderedByDueDate(lhs, rhs)
-                case .past, .upcoming:
-                    return isOrderedByDueDate(lhs, rhs)
-                case .undated:
-                    return isOrderedByTitle(lhs, rhs)
-                }
-            }
-            let remaining = items.lazy.filter { !$0.isCompleted }.count
-            return ReminderSection(section: section, items: items, remainingCount: remaining)
+            guard let items = buckets[section], !items.isEmpty else { return nil }
+            return ReminderSection(
+                id: "date:\(section)",
+                title: section.rawValue,
+                items: items.sorted { isOrderedByTime($0, $1, calendar: calendar) }
+            )
         }
     }
 
-    /// 마감일 순 정렬. 마감일이 같으면 제목·id로 정렬해 다시 불러와도 순서가 바뀌지 않게 한다
-    private static func isOrderedByDueDate(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
-        let l = lhs.dueDate ?? .distantFuture
-        let r = rhs.dueDate ?? .distantFuture
+    /// 시간 기준 정렬: 날짜 → (같은 날) 시간 지정 먼저·시간순 → 우선순위 → 생성일
+    /// 우선순위는 날짜·시간이 같을 때만 순서를 바꾼다 — 하루의 흐름(09:00 → 17:00)을 깨지 않기 위해
+    static func isOrderedByTime(_ lhs: ReminderItem, _ rhs: ReminderItem, calendar: Calendar) -> Bool {
+        if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
+
+        // 1. 날짜 (날짜 없는 항목은 뒤로)
+        let lhsDay = lhs.hasDueDate ? lhs.dueDate.map(calendar.startOfDay(for:)) : nil
+        let rhsDay = rhs.hasDueDate ? rhs.dueDate.map(calendar.startOfDay(for:)) : nil
+        switch (lhsDay, rhsDay) {
+        case let (l?, r?) where l != r: return l < r
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: break
+        }
+
+        // 2. 같은 날이면 시간 지정 항목 먼저, 시간순
+        if lhs.hasDueTime != rhs.hasDueTime { return lhs.hasDueTime }
+        if lhs.hasDueTime, let l = lhs.dueDate, let r = rhs.dueDate, l != r { return l < r }
+
+        // 3. 우선순위
+        if lhs.priorityRank != rhs.priorityRank { return lhs.priorityRank < rhs.priorityRank }
+
+        // 4. 생성일
+        return isOrderedByCreation(lhs, rhs)
+    }
+
+    /// 생성일 순 정렬 (완료 항목은 뒤로, 같으면 id) — 항상 같은 결과를 내는 안정적인 기준
+    static func isOrderedByCreation(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
+        if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
+        let l = lhs.creationDate ?? .distantFuture
+        let r = rhs.creationDate ?? .distantFuture
         if l != r { return l < r }
-        return isOrderedByTitle(lhs, rhs)
-    }
-
-    /// 제목 순 정렬 (같으면 id) — 항상 같은 결과를 내는 안정적인 기준
-    private static func isOrderedByTitle(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
-        switch lhs.title.localizedStandardCompare(rhs.title) {
-        case .orderedAscending: return true
-        case .orderedDescending: return false
-        case .orderedSame: return lhs.id < rhs.id
-        }
+        return lhs.id < rhs.id
     }
 
     private let service = EventKitService()
@@ -270,7 +321,7 @@ final class RemindersViewModel {
     func loadReminders() async {
         do {
             let fetchedLists = await service.fetchAllLists()
-            lists = fetchedLists
+            lists = fetchedLists.sorted(by: ReminderList.isOrderedForDisplay)
             let items = try await service.fetchReminders(
                 in: fetchedLists,
                 completedSince: Self.completedVisibilityCutoff()

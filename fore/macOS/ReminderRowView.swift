@@ -39,7 +39,7 @@ struct ReminderRowView: View {
                 .foregroundStyle(listColor.opacity(item.isCompleted ? 0.6 : 1))
                 .frame(width: MenuBarLayout.iconWidth)
 
-            Text(item.title)
+            titleText
                 .font(.callout)
                 .strikethrough(item.isCompleted)
                 .foregroundStyle(item.isCompleted ? .secondary : .primary)
@@ -59,6 +59,15 @@ struct ReminderRowView: View {
         .padding(.vertical, 8)
         .background(isHovered ? Color.primary.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
+    }
+
+    /// 제목 — 우선순위가 있으면 미리알림 앱처럼 앞에 !!! / !! / ! 를 붙인다
+    private var titleText: Text {
+        guard let mark = item.priorityMark else { return Text(item.title) }
+        let markText = Text(mark)
+            .fontWeight(.semibold)
+            .foregroundStyle(item.isCompleted ? Color.secondary : listColor)
+        return Text("\(markText) \(item.title)")
     }
 
     /// 오른쪽 마감일 표기. 오늘 섹션은 시간만, 시간 없는 오늘 항목은 표시하지 않는다
