@@ -9,24 +9,22 @@ import SwiftUI
 
 @main
 struct foreApp: App {
-    #if os(macOS)
     @State var viewModel: RemindersViewModel
 
     init() {
         let viewModel = RemindersViewModel()
         _viewModel = State(initialValue: viewModel)
+        #if os(macOS)
         // 메뉴바 아이콘에 개수를 바로 보여주기 위해 팝오버를 열기 전에 미리 불러온다
         Task { await viewModel.initialize() }
+        #endif
     }
-    #endif
 
     var body: some Scene {
         #if os(macOS)
         macOSScene
         #else
-        WindowGroup {
-            ContentView()
-        }
+        iOSScene
         #endif
     }
 }
