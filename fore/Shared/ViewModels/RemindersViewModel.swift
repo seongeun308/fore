@@ -204,12 +204,12 @@ final class RemindersViewModel {
                     id: "list:\(list.id)",
                     title: list.title,
                     color: list.color,
-                    items: listItems.sorted(by: Self.isOrderedByCreation)
+                    items: listItems.sorted(by: ReminderOrdering.isOrderedByCreation)
                 )
             }
         case .list(let id):
             guard !items.isEmpty else { return [] }
-            return [ReminderSection(id: "list:\(id)", title: "", items: items.sorted(by: Self.isOrderedByCreation))]
+            return [ReminderSection(id: "list:\(id)", title: "", items: items.sorted(by: ReminderOrdering.isOrderedByCreation))]
         case .smart:
             return Self.makeDateSections(from: items)
         }
@@ -242,44 +242,9 @@ final class RemindersViewModel {
             return ReminderSection(
                 id: "date:\(section)",
                 title: section.rawValue,
-                items: items.sorted { isOrderedByTime($0, $1, calendar: calendar) }
+                items: items.sorted { ReminderOrdering.isOrderedByTime($0, $1, calendar: calendar) }
             )
         }
-    }
-
-    /// 시간 기준 정렬: 날짜 → (같은 날) 시간 지정 먼저·시간순 → 우선순위 → 생성일
-    /// 우선순위는 날짜·시간이 같을 때만 순서를 바꾼다 — 하루의 흐름(09:00 → 17:00)을 깨지 않기 위해
-    static func isOrderedByTime(_ lhs: ReminderItem, _ rhs: ReminderItem, calendar: Calendar) -> Bool {
-        if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
-
-        // 1. 날짜 (날짜 없는 항목은 뒤로)
-        let lhsDay = lhs.hasDueDate ? lhs.dueDate.map(calendar.startOfDay(for:)) : nil
-        let rhsDay = rhs.hasDueDate ? rhs.dueDate.map(calendar.startOfDay(for:)) : nil
-        switch (lhsDay, rhsDay) {
-        case let (l?, r?) where l != r: return l < r
-        case (.some, nil): return true
-        case (nil, .some): return false
-        default: break
-        }
-
-        // 2. 같은 날이면 시간 지정 항목 먼저, 시간순
-        if lhs.hasDueTime != rhs.hasDueTime { return lhs.hasDueTime }
-        if lhs.hasDueTime, let l = lhs.dueDate, let r = rhs.dueDate, l != r { return l < r }
-
-        // 3. 우선순위
-        if lhs.priorityRank != rhs.priorityRank { return lhs.priorityRank < rhs.priorityRank }
-
-        // 4. 생성일
-        return isOrderedByCreation(lhs, rhs)
-    }
-
-    /// 생성일 순 정렬 (완료 항목은 뒤로, 같으면 id) — 항상 같은 결과를 내는 안정적인 기준
-    static func isOrderedByCreation(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
-        if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
-        let l = lhs.creationDate ?? .distantFuture
-        let r = rhs.creationDate ?? .distantFuture
-        if l != r { return l < r }
-        return lhs.id < rhs.id
     }
 
     private let service = EventKitService()

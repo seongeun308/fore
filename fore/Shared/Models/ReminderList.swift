@@ -10,7 +10,7 @@ import EventKit
 import Foundation
 
 /// 미리알림 목록(캘린더)을 나타내는 값 타입
-struct ReminderList: Identifiable, Hashable {
+nonisolated struct ReminderList: Identifiable, Hashable {
     let id: String
     var title: String
     var color: CGColor
@@ -59,7 +59,7 @@ struct ReminderList: Identifiable, Hashable {
 }
 
 #if DEBUG
-extension ReminderList {
+nonisolated extension ReminderList {
     static let preview = ReminderList(
         id: "preview-list",
         title: "미리알림",
