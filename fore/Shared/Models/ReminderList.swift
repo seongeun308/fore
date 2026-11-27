@@ -32,6 +32,22 @@ struct ReminderList: Identifiable, Hashable {
         self.sourceTitle = sourceTitle
     }
 
+    /// 메뉴·'전체' 화면의 목록 순서: iCloud 계정 먼저, 나머지 계정은 이름순, 계정 안에서는 목록 이름순
+    /// (미리알림 앱에서 직접 정한 순서는 EventKit이 제공하지 않는다)
+    static func isOrderedForDisplay(_ lhs: ReminderList, _ rhs: ReminderList) -> Bool {
+        if lhs.sourceTitle != rhs.sourceTitle {
+            let lhsIsICloud = lhs.sourceTitle == "iCloud"
+            let rhsIsICloud = rhs.sourceTitle == "iCloud"
+            if lhsIsICloud != rhsIsICloud { return lhsIsICloud }
+            return lhs.sourceTitle.localizedStandardCompare(rhs.sourceTitle) == .orderedAscending
+        }
+        switch lhs.title.localizedStandardCompare(rhs.title) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return lhs.id < rhs.id
+        }
+    }
+
     // CGColor는 Equatable이 아니므로 Hashable 수동 구현
     static func == (lhs: ReminderList, rhs: ReminderList) -> Bool {
         lhs.id == rhs.id

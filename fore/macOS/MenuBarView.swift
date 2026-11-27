@@ -13,7 +13,7 @@ struct MenuBarView: View {
     @Environment(RemindersViewModel.self) private var viewModel
     @State private var isHeaderHovered = false
     @State private var isFooterHovered = false
-    @State private var collapsedSections: Set<RemindersViewModel.ReminderDateSection> = []
+    @State private var collapsedSections: Set<String> = []
     /// 목록 내용의 실제 높이 — 스크롤 영역 높이를 정하는 데 쓴다
     @State private var listContentHeight: CGFloat = 0
 
@@ -238,30 +238,34 @@ struct MenuBarView: View {
         ScrollView {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
                 ForEach(viewModel.sectionedReminders) { entry in
-                    let isCollapsed = collapsedSections.contains(entry.section)
+                    let isCollapsed = collapsedSections.contains(entry.id)
                     Section {
                         if !isCollapsed {
                             ForEach(entry.items) { item in
                                 ReminderRowView(
                                     item: item,
                                     listColor: listColor(for: item),
-                                    isInTodaySection: entry.section == .today,
+                                    isInTodaySection: entry.isTodaySection,
                                     onToggle: { await viewModel.toggleCompletion(of: item) }
                                 )
                                 Divider().padding(.leading, MenuBarLayout.textLeading)
                             }
                         }
                     } header: {
-                        dateSectionHeader(
-                            title: entry.section.rawValue,
-                            count: entry.remainingCount,
-                            isCollapsed: isCollapsed
-                        ) {
-                            withAnimation(.easeInOut(duration: 0.18)) {
-                                if isCollapsed {
-                                    collapsedSections.remove(entry.section)
-                                } else {
-                                    collapsedSections.insert(entry.section)
+                        // 일반 목록 하나를 볼 때는 구역이 하나라 헤더를 그리지 않는다
+                        if entry.showsHeader {
+                            sectionHeader(
+                                title: entry.title,
+                                color: entry.color,
+                                count: entry.remainingCount,
+                                isCollapsed: isCollapsed
+                            ) {
+                                withAnimation(.easeInOut(duration: 0.18)) {
+                                    if isCollapsed {
+                                        collapsedSections.remove(entry.id)
+                                    } else {
+                                        collapsedSections.insert(entry.id)
+                                    }
                                 }
                             }
                         }
@@ -283,9 +287,15 @@ struct MenuBarView: View {
         viewModel.color(forListID: item.listID).map { Color(cgColor: $0) } ?? .secondary
     }
 
-    private func dateSectionHeader(title: String, count: Int, isCollapsed: Bool, onTap: @escaping () -> Void) -> some View {
+    /// 구역 헤더 — 날짜 구역은 제목만, 목록 구역('전체')은 목록 색 점 + 목록 이름
+    private func sectionHeader(title: String, color: CGColor?, count: Int, isCollapsed: Bool, onTap: @escaping () -> Void) -> some View {
         Button(action: onTap) {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
+                if let color {
+                    Circle()
+                        .fill(Color(cgColor: color))
+                        .frame(width: 7, height: 7)
+                }
                 Text(title)
                     .font(.caption)
                     .fontWeight(.semibold)
