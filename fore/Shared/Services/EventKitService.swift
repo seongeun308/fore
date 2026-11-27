@@ -68,6 +68,16 @@ actor EventKitService {
         try store.save(reminder, commit: true)
     }
 
+    /// 완료 상태를 지정한 값으로 바꾼다 — 이미 그 상태면 저장하지 않는다
+    func setCompletion(ofReminderWithID id: String, to isCompleted: Bool) throws {
+        guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else {
+            throw EventKitError.reminderNotFound
+        }
+        guard reminder.isCompleted != isCompleted else { return }
+        reminder.isCompleted = isCompleted
+        try store.save(reminder, commit: true)
+    }
+
     // MARK: - 변경 감지 스트림
 
     /// EKEventStoreChangedNotification을 AsyncStream으로 래핑
