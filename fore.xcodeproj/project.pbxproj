@@ -66,8 +66,18 @@
 		A1F0C0012F6B00000000000F /* Exceptions for "fore" folder in "ForeWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Shared/LiveActivity/ForeWidgetKind.swift,
+				Shared/LiveActivity/ReminderSnapshotBuilder.swift,
 				Shared/LiveActivity/TodayActivityAttributes.swift,
 				Shared/LiveActivity/ToggleReminderIntent.swift,
+				Shared/Models/ListSelection.swift,
+				Shared/Models/ReminderItem.swift,
+				Shared/Models/ReminderList.swift,
+				Shared/Models/ReminderOrdering.swift,
+				Shared/Models/SmartList.swift,
+				Shared/Services/EventKitService.swift,
+				Shared/WidgetConfiguration/ReminderListOptionsProvider.swift,
+				Shared/WidgetConfiguration/SelectReminderListIntent.swift,
 			);
 			target = A1F0C0012F6B000000000003 /* ForeWidgets */;
 		};
@@ -718,6 +728,7 @@
 				INFOPLIST_FILE = ForeWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "포어";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "포어 위젯이 미리알림 목록을 보여주려고 합니다.";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -753,6 +764,7 @@
 				INFOPLIST_FILE = ForeWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "포어";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "포어 위젯이 미리알림 목록을 보여주려고 합니다.";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

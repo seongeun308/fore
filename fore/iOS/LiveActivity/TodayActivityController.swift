@@ -2,7 +2,7 @@
 //  TodayActivityController.swift
 //  fore
 //
-//  미리알림 현황 Live Activity의 시작·갱신·종료를 맡는다. 표시할 목록은 앱에서 고른다 (기본: 오늘).
+//  미리알림 현황 Live Activity의 시작·갱신·종료와 홈 화면 위젯 갱신 요청을 맡는다. 표시할 목록은 앱에서 고른다 (기본: 오늘).
 //  화면(뷰모델)과 독립적으로 EventKit에서 직접 읽어, 앱이 백그라운드에서
 //  인텐트로 깨어났을 때도 같은 방식으로 갱신할 수 있게 한다
 //
@@ -14,6 +14,7 @@ import EventKit
 import Foundation
 import Observation
 import os
+import WidgetKit
 
 @Observable
 final class TodayActivityController {
@@ -112,6 +113,8 @@ final class TodayActivityController {
     /// 고른 목록을 다시 읽어 Live Activity를 시작·갱신·종료한다
     func refresh() async {
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return }
+        // 홈 화면 위젯도 같은 미리알림을 보여주므로 함께 다시 그리게 한다 (위젯은 각자 고른 목록으로 다시 읽는다)
+        WidgetCenter.shared.reloadTimelines(ofKind: ForeWidgetKind.reminderList)
 
         let state: TodayActivityAttributes.ContentState
         do {
@@ -156,80 +159,17 @@ final class TodayActivityController {
     // MARK: - 상태 만들기
 
     private func makeState() async throws -> TodayActivityAttributes.ContentState {
-        let todayStart = Calendar.current.startOfDay(for: Date())
-        let tomorrowStart = Self.tomorrowStart()
-
-        let lists = await service.fetchAllLists()
-        // 저장해 둔 목록이 삭제됐으면 기본값(오늘)으로 돌아가 이번 갱신도 오늘 기준으로 이어간다
-        if case .list(let id) = selection, !lists.isEmpty, !lists.contains(where: { $0.id == id }) {
-            selection = .default
+        let result = try await ReminderSnapshotBuilder.load(selection: selection, using: service)
+        // 고른 목록이 삭제됐으면 저장된 선택도 기본값(오늘)으로 돌린다
+        if result.resolvedSelection != selection {
+            selection = result.resolvedSelection
         }
-        let target = selection
-
-        let colors = Dictionary(lists.map { ($0.id, $0.color) }, uniquingKeysWith: { first, _ in first })
-        let reminders = try await service.fetchReminders(in: lists, completedSince: todayStart)
-
-        // 메뉴바와 같은 기준: 완료 항목은 오늘 완료한 것만 남긴다
-        let visible = reminders.filter { item in
-            guard item.isCompleted else { return true }
-            return (item.completionDate ?? .distantPast) >= todayStart
-        }
-
-        let calendar = Calendar.current
-        let items: [ReminderItem]
-        let title: String
-        let accent: CGColor?
-        switch target {
-        case .smart(let smartList):
-            // 시간에 관한 스마트 목록은 시간순, '전체'는 메뉴바처럼 생성일 순
-            let filtered = visible.filter { smartList.includes($0, tomorrowStart: tomorrowStart) }
-            items = smartList == .all
-                ? filtered.sorted(by: RemindersViewModel.isOrderedByCreation)
-                : filtered.sorted { RemindersViewModel.isOrderedByTime($0, $1, calendar: calendar) }
-            title = smartList.title
-            accent = smartList.color
-        case .list(let id):
-            items = visible.filter { $0.listID == id }.sorted(by: RemindersViewModel.isOrderedByCreation)
-            title = lists.first { $0.id == id }?.title ?? ""
-            accent = colors[id]
-        }
-
-        // 미완료가 앞에 오도록 정렬돼 있어, 자를 때 남은 할 일이 먼저 남는다
-        let shown = items.prefix(TodayActivityAttributes.maxVisibleItems).map { item in
-            TodayActivityAttributes.Item(
-                id: item.id,
-                title: String(item.title.prefix(TodayActivityAttributes.maxTitleLength)),
-                isCompleted: item.isCompleted,
-                dueTime: item.hasDueTime ? item.dueDate : nil,
-                color: Self.rgb(from: colors[item.listID])
-            )
-        }
-
-        return TodayActivityAttributes.ContentState(
-            title: title,
-            accent: Self.rgb(from: accent),
-            isToday: target == .smart(.today),
-            items: shown,
-            totalCount: items.count,
-            completedCount: items.lazy.filter(\.isCompleted).count
-        )
+        return result.state
     }
 
     private static func tomorrowStart() -> Date {
         let calendar = Calendar.current
         return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))!
-    }
-
-    /// 목록 색을 sRGB 값으로 — 변환할 수 없으면 회색
-    private static func rgb(from color: CGColor?) -> TodayActivityAttributes.RGBColor {
-        let fallback = TodayActivityAttributes.RGBColor(red: 0.56, green: 0.56, blue: 0.58)
-        guard let color,
-              let srgb = CGColorSpace(name: CGColorSpace.sRGB),
-              let converted = color.converted(to: srgb, intent: .defaultIntent, options: nil),
-              let components = converted.components, components.count >= 3 else {
-            return fallback
-        }
-        return .init(red: Double(components[0]), green: Double(components[1]), blue: Double(components[2]))
     }
 }
 #endif

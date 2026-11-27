@@ -9,7 +9,7 @@ import EventKit
 import Foundation
 
 /// 단일 미리알림을 나타내는 값 타입
-struct ReminderItem: Identifiable, Hashable {
+nonisolated struct ReminderItem: Identifiable, Hashable {
     let id: String
     var title: String
     var notes: String?
@@ -58,7 +58,7 @@ struct ReminderItem: Identifiable, Hashable {
 }
 
 #if DEBUG
-extension ReminderItem {
+nonisolated extension ReminderItem {
     static let preview = ReminderItem(
         id: "preview-1",
         title: "마트 장보기",
@@ -77,7 +77,7 @@ extension ReminderItem {
 }
 #endif
 
-extension ReminderItem {
+nonisolated extension ReminderItem {
     /// 정렬용 우선순위 순위 — 작을수록 먼저. EventKit: 1~4 높음, 5 보통, 6~9 낮음, 0 없음
     var priorityRank: Int {
         priority == 0 ? 10 : priority

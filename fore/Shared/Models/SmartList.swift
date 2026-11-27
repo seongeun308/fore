@@ -9,7 +9,7 @@ import Foundation
 /// 포어가 직접 계산하는 스마트 목록
 /// EventKit은 미리알림 앱의 스마트 목록·깃발·태그를 제공하지 않으므로,
 /// 받을 수 있는 정보(마감일·완료 여부·우선순위)만으로 비슷한 목록을 만든다
-enum SmartList: String, CaseIterable, Identifiable {
+nonisolated enum SmartList: String, CaseIterable, Identifiable {
     /// 기한 지남 + 오늘 마감
     case today
     /// 마감일이 있는 항목

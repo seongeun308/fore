@@ -10,5 +10,6 @@ import WidgetKit
 struct ForeWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayLiveActivity()
+        ReminderListWidget()
     }
 }
