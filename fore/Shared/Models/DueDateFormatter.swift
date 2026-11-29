@@ -7,8 +7,13 @@ import Foundation
 
 /// 미리알림 마감일 표기 — DateFormatter는 생성 비용이 커서 한 번만 만들어 재사용한다
 enum DueDateFormatter {
-    /// 13:00
-    private static let time: DateFormatter = make(template: "HHmm")
+    /// 9:00, 13:00 — 기기 설정과 상관없이 24시간제
+    private static let time: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "H:mm"
+        return formatter
+    }()
     /// 11월 23일
     private static let monthDay: DateFormatter = make(template: "MMMd")
     /// 2025년 11월 23일

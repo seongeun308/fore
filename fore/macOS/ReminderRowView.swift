@@ -51,7 +51,7 @@ struct ReminderRowView: View {
                 Text(label)
                     .font(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(due < Date() && !item.isCompleted ? Color.red : Color.secondary)
+                    .foregroundStyle(isOverdue(due) ? Color.red : Color.secondary)
                     .lineLimit(1)
             }
         }
@@ -59,6 +59,18 @@ struct ReminderRowView: View {
         .padding(.vertical, 8)
         .background(isHovered ? Color.primary.opacity(0.06) : Color.clear)
         .contentShape(Rectangle())
+    }
+
+    /// 기한 지남(빨간색) — 시간이 있으면 그 시각이 지났을 때, 날짜만 있으면 그 날짜가 지났을 때
+    /// (날짜만 있는 항목은 그날 0시로 저장돼, 시각으로 비교하면 오늘 항목도 늘 지난 것으로 보인다)
+    private func isOverdue(_ due: Date) -> Bool {
+        guard !item.isCompleted else { return false }
+        let now = Date()
+        if item.hasDueTime {
+            return due < now
+        }
+        let calendar = Calendar.current
+        return calendar.startOfDay(for: due) < calendar.startOfDay(for: now)
     }
 
     /// 제목 — 우선순위가 있으면 미리알림 앱처럼 앞에 !!! / !! / ! 를 붙인다
@@ -70,11 +82,12 @@ struct ReminderRowView: View {
         return Text("\(markText) \(item.title)")
     }
 
-    /// 오른쪽 마감일 표기. 오늘 섹션은 시간만, 시간 없는 오늘 항목은 표시하지 않는다
+    /// 오른쪽 마감일 표기. 시간이 있으면 날짜와 함께 "오늘 9:00"처럼, 없으면 날짜만
+    /// 오늘 구역에서 시간 없는 항목은 '오늘'이 중복이라 표시하지 않는다
     private var dueLabel: String? {
         guard let due = item.dueDate else { return nil }
-        if isInTodaySection {
-            return item.hasDueTime ? DueDateFormatter.timeString(from: due) : nil
+        if isInTodaySection && !item.hasDueTime {
+            return nil
         }
         if item.hasDueTime && !item.hasDueDate {
             return DueDateFormatter.timeString(from: due)
