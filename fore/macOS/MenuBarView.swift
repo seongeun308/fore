@@ -272,6 +272,8 @@ struct MenuBarView: View {
                     }
                 }
             }
+            // 체크한 항목이 잠시 뒤 아래로(해제하면 원래 자리로) 옮겨질 때 미리알림 앱처럼 부드럽게 미끄러지게 한다
+            .animation(.spring(response: 0.4, dampingFraction: 0.86), value: rowOrder)
             // ScrollView는 자체 높이가 없어 메뉴바 창이 0으로 줄어든다.
             // 내용 높이를 재서 그만큼(최대 maxListHeight) 높이를 준다
             .onGeometryChange(for: CGFloat.self) { proxy in
@@ -281,6 +283,13 @@ struct MenuBarView: View {
             }
         }
         .frame(height: min(listContentHeight, Self.maxListHeight))
+    }
+
+    /// 화면에 보이는 항목 순서 — 순서가 바뀔 때만 움직인다 (체크 표시 자체는 바로 바뀐다)
+    private var rowOrder: [String] {
+        viewModel.sectionedReminders.flatMap { section in
+            section.items.map(\.id)
+        }
     }
 
     private func listColor(for item: ReminderItem) -> Color {

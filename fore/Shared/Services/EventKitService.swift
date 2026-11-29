@@ -60,19 +60,14 @@ actor EventKitService {
 
     // MARK: - 완료 상태 변경
 
-    func toggleCompletion(of item: ReminderItem) async throws {
-        guard let reminder = store.calendarItem(withIdentifier: item.id) as? EKReminder else {
-            throw EventKitError.reminderNotFound
-        }
-        reminder.isCompleted = !reminder.isCompleted
-        try store.save(reminder, commit: true)
-    }
-
     /// 완료 상태를 지정한 값으로 바꾼다 — 이미 그 상태면 저장하지 않는다
     func setCompletion(ofReminderWithID id: String, to isCompleted: Bool) throws {
         guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else {
             throw EventKitError.reminderNotFound
         }
+        // 다른 기기·미리알림 앱에서 바뀐 뒤 캐시가 남아 있을 수 있어 최신 값으로 맞춘 뒤 비교한다
+        // (오래된 값으로 '이미 그 상태'라고 판단해 저장을 건너뛰면 다시 불러올 때 체크가 되돌아간다)
+        _ = reminder.refresh()
         guard reminder.isCompleted != isCompleted else { return }
         reminder.isCompleted = isCompleted
         try store.save(reminder, commit: true)

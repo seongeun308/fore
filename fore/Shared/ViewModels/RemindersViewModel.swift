@@ -8,6 +8,7 @@
 import CoreGraphics
 import Foundation
 import Observation
+import os
 
 // MARK: - ViewModel
 
@@ -188,8 +189,18 @@ final class RemindersViewModel {
     // 시간에 관한 스마트 목록(오늘·예정·중요): 날짜 구역 + 시간 기준 정렬
     // 목록 단위 화면(전체·일반 목록): 미리알림 앱처럼 생성일 순
     // 어느 화면이든 완료한 항목은 구역 맨 아래로 내린다
+    // 미리알림 앱처럼 체크한 항목은 잠깐 제자리에 머물렀다가 옮겨진다 (completionHold 참고)
+
+    /// 정렬에만 쓰는 항목 — 자리를 붙잡아 둔 항목은 체크하기 전 상태로 자리를 잡는다
+    private func sortingKey(_ item: ReminderItem) -> ReminderItem {
+        guard let heldState = completionHold[item.id] else { return item }
+        var copy = item
+        copy.isCompleted = heldState
+        return copy
+    }
 
     private func makeSections(for selection: ListSelection, items: [ReminderItem]) -> [ReminderSection] {
+        let key = sortingKey
         switch selection {
         case .smart(.all):
             // 목록 순서대로 목록 이름을 구역 제목으로
@@ -200,12 +211,16 @@ final class RemindersViewModel {
                     id: "list:\(list.id)",
                     title: list.title,
                     color: list.color,
-                    items: listItems.sorted(by: ReminderOrdering.isOrderedByCreation)
+                    items: listItems.sorted { ReminderOrdering.isOrderedByCreation(key($0), key($1)) }
                 )
             }
         case .list(let id):
             guard !items.isEmpty else { return [] }
-            return [ReminderSection(id: "list:\(id)", title: "", items: items.sorted(by: ReminderOrdering.isOrderedByCreation))]
+            return [ReminderSection(
+                id: "list:\(id)",
+                title: "",
+                items: items.sorted { ReminderOrdering.isOrderedByCreation(key($0), key($1)) }
+            )]
         case .smart(.today):
             // '오늘'은 오늘 마감인 항목뿐이라 '오늘' 구역 제목이 중복된다 — 일반 목록처럼 제목 없이 한 구역으로
             // id는 오늘 구역 그대로 두어, 행에 날짜 없이 시간만 표시하는 규칙을 유지한다
@@ -214,14 +229,17 @@ final class RemindersViewModel {
             return [ReminderSection(
                 id: "date:\(ReminderDateSection.today)",
                 title: "",
-                items: items.sorted { ReminderOrdering.isOrderedByTime($0, $1, calendar: calendar) }
+                items: items.sorted { ReminderOrdering.isOrderedByTime(key($0), key($1), calendar: calendar) }
             )]
         case .smart:
-            return Self.makeDateSections(from: items)
+            return Self.makeDateSections(from: items, sortingKey: key)
         }
     }
 
-    private static func makeDateSections(from allItems: [ReminderItem]) -> [ReminderSection] {
+    private static func makeDateSections(
+        from allItems: [ReminderItem],
+        sortingKey key: (ReminderItem) -> ReminderItem
+    ) -> [ReminderSection] {
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: Date())
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart)!
@@ -248,7 +266,7 @@ final class RemindersViewModel {
             return ReminderSection(
                 id: "date:\(section)",
                 title: section.rawValue,
-                items: items.sorted { ReminderOrdering.isOrderedByTime($0, $1, calendar: calendar) }
+                items: items.sorted { ReminderOrdering.isOrderedByTime(key($0), key($1), calendar: calendar) }
             )
         }
     }
@@ -342,14 +360,49 @@ final class RemindersViewModel {
     /// 화면을 먼저 바꾸고(낙관적 업데이트) 저장한다. 저장에 실패하면 원래 상태로 되돌린다
     /// 저장 후 재조회는 EKEventStoreChanged 알림이 처리한다
     func toggleCompletion(of item: ReminderItem) async {
-        setCompletion(of: item.id, in: item.listID, to: !item.isCompleted)
+        // 화면에 보이는 상태의 반대로 저장한다 — 저장소 쪽 상태를 뒤집으면, 저장소 캐시가 화면과 다를 때
+        // 화면과 반대 결과가 저장돼 다시 불러올 때 체크가 되돌아간다
+        let target = !item.isCompleted
+        holdPosition(of: item)
+        setCompletion(of: item.id, in: item.listID, to: target)
         do {
-            try await service.toggleCompletion(of: item)
+            try await service.setCompletion(ofReminderWithID: item.id, to: target)
         } catch {
+            Self.logger.error("완료 저장 실패: \(error.localizedDescription, privacy: .public)")
             setCompletion(of: item.id, in: item.listID, to: item.isCompleted)
             self.error = .saveFailed(underlying: error)
         }
     }
+
+    // MARK: - 체크 후 잠깐 제자리에 두기
+    //
+    // 미리알림 앱처럼 체크 표시가 바로 보이고, 잠시 뒤 완료 항목은 아래로·해제한 항목은 원래 자리로 옮겨진다.
+    // 바로 옮기면 누른 자리에 다른 항목이 올라와 체크가 안 된 것처럼 보이고, 연달아 체크하기도 어렵다
+
+    /// 자리를 붙잡아 둔 항목 → 체크하기 전 완료 상태
+    private var completionHold: [String: Bool] = [:]
+    private var holdReleaseTask: Task<Void, Never>?
+
+    /// 마지막 체크 뒤 이만큼 지나면 붙잡아 둔 항목을 제자리로 보낸다 — 여러 개를 연달아 체크하면 마지막 체크 기준
+    private static let holdDuration: Duration = .milliseconds(500)
+
+    private func holdPosition(of item: ReminderItem) {
+        if completionHold[item.id] == nil {
+            completionHold[item.id] = item.isCompleted
+        }
+        holdReleaseTask?.cancel()
+        holdReleaseTask = Task {
+            do {
+                try await Task.sleep(for: Self.holdDuration)
+            } catch {
+                return // 그 사이 다른 항목을 체크해 다시 기다린다
+            }
+            completionHold.removeAll()
+            recomputeDerivedState()
+        }
+    }
+
+    private static let logger = Logger(subsystem: "com.kim.fore", category: "Reminders")
 
     private func setCompletion(of id: String, in listID: String, to isCompleted: Bool) {
         guard var items = remindersByList[listID],
@@ -371,6 +424,7 @@ final class RemindersViewModel {
         changeObservationTask?.cancel()
         pendingReloadTask?.cancel()
         dayChangeObservationTask?.cancel()
+        holdReleaseTask?.cancel()
     }
 }
 
