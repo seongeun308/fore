@@ -8,6 +8,7 @@
 import CoreGraphics
 import Foundation
 import Observation
+import os
 
 // MARK: - ViewModel
 
@@ -359,11 +360,15 @@ final class RemindersViewModel {
     /// 화면을 먼저 바꾸고(낙관적 업데이트) 저장한다. 저장에 실패하면 원래 상태로 되돌린다
     /// 저장 후 재조회는 EKEventStoreChanged 알림이 처리한다
     func toggleCompletion(of item: ReminderItem) async {
+        // 화면에 보이는 상태의 반대로 저장한다 — 저장소 쪽 상태를 뒤집으면, 저장소 캐시가 화면과 다를 때
+        // 화면과 반대 결과가 저장돼 다시 불러올 때 체크가 되돌아간다
+        let target = !item.isCompleted
         holdPosition(of: item)
-        setCompletion(of: item.id, in: item.listID, to: !item.isCompleted)
+        setCompletion(of: item.id, in: item.listID, to: target)
         do {
-            try await service.toggleCompletion(of: item)
+            try await service.setCompletion(ofReminderWithID: item.id, to: target)
         } catch {
+            Self.logger.error("완료 저장 실패: \(error.localizedDescription, privacy: .public)")
             setCompletion(of: item.id, in: item.listID, to: item.isCompleted)
             self.error = .saveFailed(underlying: error)
         }
@@ -396,6 +401,8 @@ final class RemindersViewModel {
             recomputeDerivedState()
         }
     }
+
+    private static let logger = Logger(subsystem: "com.kim.fore", category: "Reminders")
 
     private func setCompletion(of id: String, in listID: String, to isCompleted: Bool) {
         guard var items = remindersByList[listID],
