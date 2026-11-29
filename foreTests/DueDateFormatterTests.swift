@@ -27,6 +27,23 @@ struct DueDateFormatterTests {
         #expect(DueDateFormatter.string(from: date(dayOffset: -1, hour: 21), includesTime: true) == "어제 21:00")
     }
 
+    @Test func 그저께까지는_말로_표시() {
+        #expect(DueDateFormatter.string(from: date(dayOffset: -2, hour: 0), includesTime: false) == "그저께")
+        #expect(DueDateFormatter.string(from: date(dayOffset: 2, hour: 0), includesTime: false) == "모레")
+    }
+
+    @Test func 그보다_먼_날은_연월일_숫자로() {
+        let past = date(dayOffset: -3, hour: 0)
+        let future = date(dayOffset: 3, hour: 14, minute: 30)
+        #expect(DueDateFormatter.string(from: past, includesTime: false) == numeric(past))
+        #expect(DueDateFormatter.string(from: future, includesTime: true) == "\(numeric(future)) 14:30")
+    }
+
+    private func numeric(_ date: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d.%02d.%02d", c.year!, c.month!, c.day!)
+    }
+
     @Test func 시간이_없으면_날짜만() {
         #expect(DueDateFormatter.string(from: date(dayOffset: 0, hour: 0), includesTime: false) == "오늘")
     }
