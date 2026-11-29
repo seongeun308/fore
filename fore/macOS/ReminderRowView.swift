@@ -96,6 +96,8 @@ struct ReminderRowView: View {
     }
 }
 
+// 미리보기 데이터(.preview)는 DEBUG에서만 있어 Release 빌드에서 빠지도록 감싼다
+#if DEBUG
 #Preview {
     VStack(spacing: 0) {
         ReminderRowView(
@@ -114,4 +116,5 @@ struct ReminderRowView: View {
     }
     .frame(width: 320)
 }
+#endif
 #endif
