@@ -11,8 +11,9 @@ import WidgetKit
 struct ReminderListProvider: AppIntentTimelineProvider {
     private let logger = Logger(subsystem: "com.kim.fore", category: "Widget")
 
-    /// 다른 기기·미리알림 앱에서 바뀐 내용을 반영하려고 주기적으로 다시 읽는다 (실제 간격은 iOS가 조절)
-    private static let refreshInterval: TimeInterval = 15 * 60
+    /// 다른 기기·미리알림 앱에서 바뀐 내용을 반영하려고 주기적으로 다시 읽는다
+    /// iOS의 하루 갱신 한도(약 40~70회) 안에 들도록 30분 — 포어에서 바꾼 내용은 앱이 따로 다시 그리게 한다
+    private static let refreshInterval: TimeInterval = 30 * 60
 
     func placeholder(in context: Context) -> ReminderListEntry {
         ReminderListEntry(date: .now, content: .ready(.placeholder))
@@ -39,11 +40,14 @@ struct ReminderListProvider: AppIntentTimelineProvider {
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else {
             return ReminderListEntry(date: .now, content: .noAccess)
         }
+        // 저장소 하나로 목록을 한 번만 읽어, 목록 찾기와 미리알림 읽기에 함께 쓴다
+        let service = EventKitService()
+        let lists = await service.fetchAllLists()
+        guard let selection = ReminderListOptionsProvider.selection(for: configuration.list, lists: lists) else {
+            return ReminderListEntry(date: .now, content: .listMissing(configuration.list ?? ""))
+        }
         do {
-            let result = try await ReminderSnapshotBuilder.load(
-                selection: await configuration.selection(),
-                using: EventKitService()
-            )
+            let result = try await ReminderSnapshotBuilder.load(selection: selection, lists: lists, using: service)
             return ReminderListEntry(date: .now, content: .ready(result.state))
         } catch {
             logger.error("위젯 미리알림을 불러오지 못했습니다: \(error.localizedDescription)")

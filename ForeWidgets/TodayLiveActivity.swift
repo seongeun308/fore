@@ -10,16 +10,15 @@ import WidgetKit
 struct TodayLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TodayActivityAttributes.self) { context in
+            // 누르면 포어가 열린다 (위젯과 같은 이유로 미리알림으로 바로 보내지 않는다)
             TodayLockScreenView(state: context.state, isStale: context.isStale)
-                .widgetURL(context.state.remindersURL)
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {
                 // 길게 눌러 펼쳤을 때: 목록 이름과 진행 개수, 진행 막대
                 DynamicIslandExpandedRegion(.leading) {
                     Text(state.title)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
+                        .font(TodayActivityStyle.headerFont)
                         .foregroundStyle(TodayActivityStyle.accent(for: state))
                         .lineLimit(1)
                         .padding(.leading, 4)
@@ -67,7 +66,6 @@ struct TodayLiveActivity: Widget {
                 }
             }
             .keylineTint(TodayActivityStyle.accent(for: state))
-            .widgetURL(state.remindersURL)
         }
     }
 }

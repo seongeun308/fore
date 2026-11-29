@@ -23,7 +23,8 @@ nonisolated struct ReminderListOptionsProvider: DynamicOptionsProvider {
     }
 
     func results() async throws -> ItemCollection<String> {
-        let options = await Self.options()
+        let lists = await EventKitService().fetchAllLists()
+        let options = Self.options(lists: lists)
         let smartItems = options.filter { $0.sourceTitle == nil }.map { IntentItem($0.label) }
 
         var sections = [ItemSection(items: smartItems)]
@@ -43,18 +44,19 @@ nonisolated struct ReminderListOptionsProvider: DynamicOptionsProvider {
         SmartList.today.title
     }
 
-    /// 저장된 이름에 해당하는 목록 — 이름이 바뀌었거나 삭제됐으면 '오늘'
-    static func selection(for label: String?) async -> ListSelection {
+    /// 저장된 이름에 해당하는 목록. 고르지 않았으면 '오늘', 이름이 바뀌었거나 삭제돼 찾을 수 없으면 nil
+    static func selection(for label: String?, lists: [ReminderList]) -> ListSelection? {
         guard let label else { return .default }
-        return await options().first { $0.label == label }?.selection ?? .default
+        return options(lists: lists).first { $0.label == label }?.selection
     }
 
     /// 스마트 목록 → 계정별 목록 순서. 이름이 겹치면 계정 이름을 붙여 구분한다
-    static func options() async -> [Option] {
+    /// 이미 읽은 목록을 받아, 위젯을 그릴 때 목록을 두 번 읽지 않게 한다
+    static func options(lists unsorted: [ReminderList]) -> [Option] {
         let smartOptions = SmartList.allCases.map {
             Option(label: $0.title, selection: .smart($0), sourceTitle: nil)
         }
-        let lists = await EventKitService().fetchAllLists().sorted(by: ReminderList.isOrderedForDisplay)
+        let lists = unsorted.sorted(by: ReminderList.isOrderedForDisplay)
 
         var titleCounts: [String: Int] = [:]
         for title in lists.map(\.title) + SmartList.allCases.map(\.title) {

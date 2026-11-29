@@ -21,6 +21,13 @@ struct ReminderListWidgetView: View {
                 text: "할 일이 없어요",
                 systemImage: "checkmark.circle"
             )
+        case .listMissing(let label):
+            message(
+                title: label,
+                accent: .secondary,
+                text: "목록을 찾을 수 없어요\n위젯 편집에서 다시 골라 주세요",
+                systemImage: "questionmark.circle"
+            )
         case .noAccess:
             message(
                 title: "포어",
@@ -42,14 +49,14 @@ struct ReminderListWidgetView: View {
     private func message(title: String, accent: Color, text: LocalizedStringKey, systemImage: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .font(TodayActivityStyle.headerFont)
                 .foregroundStyle(accent)
                 .lineLimit(1)
             Spacer(minLength: 0)
             Label(text, systemImage: systemImage)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
         }
@@ -64,5 +71,6 @@ struct ReminderListWidgetView: View {
     ReminderListEntry(date: .now, content: .ready(.placeholder))
     ReminderListEntry(date: .now, content: .ready(.previewCustomList))
     ReminderListEntry(date: .now, content: .ready(.previewAllDone))
+    ReminderListEntry(date: .now, content: .listMissing("장보기"))
     ReminderListEntry(date: .now, content: .noAccess)
 }

@@ -10,7 +10,7 @@ import Foundation
 /// EventKit은 미리알림 앱의 스마트 목록·깃발·태그를 제공하지 않으므로,
 /// 받을 수 있는 정보(마감일·완료 여부·우선순위)만으로 비슷한 목록을 만든다
 nonisolated enum SmartList: String, CaseIterable, Identifiable {
-    /// 기한 지남 + 오늘 마감
+    /// 오늘 마감인 항목만 (기한이 지난 항목은 넣지 않는다)
     case today
     /// 마감일이 있는 항목
     case scheduled
@@ -52,12 +52,14 @@ nonisolated enum SmartList: String, CaseIterable, Identifiable {
     }
 
     /// 이 스마트 목록에 들어가는 항목인지
-    /// - Parameter tomorrowStart: 내일 0시 (오늘 판정 기준)
-    func includes(_ item: ReminderItem, tomorrowStart: Date) -> Bool {
+    /// - Parameters:
+    ///   - todayStart: 오늘 0시
+    ///   - tomorrowStart: 내일 0시 — '오늘'은 이 둘 사이에 마감인 항목이다
+    func includes(_ item: ReminderItem, todayStart: Date, tomorrowStart: Date) -> Bool {
         switch self {
         case .today:
             guard item.hasDueDate, let due = item.dueDate else { return false }
-            return due < tomorrowStart
+            return due >= todayStart && due < tomorrowStart
         case .scheduled:
             return item.hasDueDate
         case .all:

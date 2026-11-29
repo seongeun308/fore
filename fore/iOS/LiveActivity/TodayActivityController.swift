@@ -2,7 +2,7 @@
 //  TodayActivityController.swift
 //  fore
 //
-//  미리알림 현황 Live Activity의 시작·갱신·종료와 홈 화면 위젯 갱신 요청을 맡는다. 표시할 목록은 앱에서 고른다 (기본: 오늘).
+//  미리알림 현황 Live Activity의 시작·갱신·종료를 맡는다. 표시할 목록은 앱에서 고른다 (기본: 오늘).
 //  화면(뷰모델)과 독립적으로 EventKit에서 직접 읽어, 앱이 백그라운드에서
 //  인텐트로 깨어났을 때도 같은 방식으로 갱신할 수 있게 한다
 //
@@ -14,7 +14,6 @@ import EventKit
 import Foundation
 import Observation
 import os
-import WidgetKit
 
 @Observable
 final class TodayActivityController {
@@ -105,6 +104,8 @@ final class TodayActivityController {
     func setCompletion(ofReminderWithID id: String, to isCompleted: Bool) async throws {
         try await service.setCompletion(ofReminderWithID: id, to: isCompleted)
         // 앱이 백그라운드에서 깨어난 경우 변경 알림을 기다리지 않고 바로 반영한다
+        // (홈 화면 위젯의 체크 원도 이 인텐트를 쓰므로 위젯도 함께 다시 그린다)
+        WidgetRefresher.shared.reload()
         await refresh()
     }
 
@@ -113,8 +114,6 @@ final class TodayActivityController {
     /// 고른 목록을 다시 읽어 Live Activity를 시작·갱신·종료한다
     func refresh() async {
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return }
-        // 홈 화면 위젯도 같은 미리알림을 보여주므로 함께 다시 그리게 한다 (위젯은 각자 고른 목록으로 다시 읽는다)
-        WidgetCenter.shared.reloadTimelines(ofKind: ForeWidgetKind.reminderList)
 
         let state: TodayActivityAttributes.ContentState
         do {

@@ -35,10 +35,11 @@ struct TodayLockScreenView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             // 미리알림 앱처럼 목록 이름을 목록 색으로 칠해 어떤 목록인지 보여준다
             Text(headerTitle)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .font(TodayActivityStyle.headerFont)
                 .foregroundStyle(TodayActivityStyle.accent(for: state))
                 .lineLimit(1)
+                // 홈 화면 틴트·투명 모드에서 강조색으로 남긴다
+                .widgetAccentable()
 
             if state.hiddenCount > 0 {
                 Text("외 \(state.hiddenCount)개")
@@ -48,7 +49,7 @@ struct TodayLockScreenView: View {
 
             Spacer(minLength: 8)
 
-            TodayProgressCountText(state: state, font: .title3)
+            TodayProgressCountText(state: state)
         }
     }
 
@@ -59,27 +60,30 @@ struct TodayLockScreenView: View {
 
     // MARK: - 항목
 
-    /// 왼쪽 열을 먼저 채운다 — 미완료 항목이 앞에 오므로 왼쪽엔 할 일, 오른쪽엔 끝낸 일이 모이기 쉽다
+    /// 항목 수와 상관없이 6칸(2열 × 3줄) 자리를 고정한다 — 항목이 적어도 머리글·항목·진행 막대 위치가 그대로다
+    /// 왼쪽 열부터 위에서 아래로 채운다. 미완료 항목이 앞에 오므로 왼쪽엔 할 일, 오른쪽엔 끝낸 일이 모이기 쉽다
     private var itemGrid: some View {
-        let rowCount = state.items.count <= 3 ? state.items.count : (state.items.count + 1) / 2
-        let leading = Array(state.items.prefix(rowCount))
-        let trailing = Array(state.items.dropFirst(rowCount))
-
+        let rowsPerColumn = TodayActivityAttributes.maxVisibleItems / 2
         return HStack(alignment: .top, spacing: 12) {
-            column(leading)
-            if !trailing.isEmpty {
-                column(trailing)
+            ForEach(0..<2, id: \.self) { column in
+                VStack(alignment: .leading, spacing: 9) {
+                    ForEach(0..<rowsPerColumn, id: \.self) { row in
+                        slot(at: column * rowsPerColumn + row)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private func column(_ items: [TodayActivityAttributes.Item]) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(items) { item in
-                TodayActivityItemRow(item: item)
-            }
+    /// 항목이 없는 칸은 같은 높이의 빈 줄로 자리만 차지한다
+    @ViewBuilder
+    private func slot(at index: Int) -> some View {
+        if state.items.indices.contains(index) {
+            TodayActivityItemRow(item: state.items[index])
+        } else {
+            TodayActivityItemRow.emptySlot
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 진행 막대
@@ -88,6 +92,7 @@ struct TodayLockScreenView: View {
         ProgressView(value: state.progress)
             .progressViewStyle(.linear)
             .tint(TodayActivityStyle.progressTint(for: state))
+            .widgetAccentable()
     }
 }
 

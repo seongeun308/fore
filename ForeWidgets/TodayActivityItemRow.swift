@@ -35,6 +35,17 @@ struct TodayActivityItemRow: View {
         .accessibilityHint(item.isCompleted ? "완료 취소" : "완료로 표시")
     }
 
+    /// 빈 칸 — 항목 줄과 같은 높이를 차지하지만 보이지 않는다
+    static var emptySlot: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "circle")
+            Text(verbatim: " ").fontWeight(.medium)
+        }
+        .font(.subheadline)
+        .hidden()
+        .accessibilityHidden(true)
+    }
+
     private var listColor: Color {
         Color(item.color)
     }
