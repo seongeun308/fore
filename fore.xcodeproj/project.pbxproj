@@ -66,8 +66,6 @@
 		A1F0C0012F6B00000000000F /* Exceptions for "fore" folder in "ForeWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Shared/LiveActivity/ForeWidgetKind.swift,
-				Shared/LiveActivity/ReminderSnapshotBuilder.swift,
 				Shared/LiveActivity/TodayActivityAttributes.swift,
 				Shared/LiveActivity/ToggleReminderIntent.swift,
 				Shared/Models/ListSelection.swift,
@@ -76,6 +74,8 @@
 				Shared/Models/ReminderOrdering.swift,
 				Shared/Models/SmartList.swift,
 				Shared/Services/EventKitService.swift,
+				Shared/Snapshot/ReminderSnapshotBuilder.swift,
+				Shared/WidgetConfiguration/ForeWidgetKind.swift,
 				Shared/WidgetConfiguration/ReminderListOptionsProvider.swift,
 				Shared/WidgetConfiguration/SelectReminderListIntent.swift,
 			);

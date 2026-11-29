@@ -20,9 +20,5 @@ struct SelectReminderListIntent: WidgetConfigurationIntent {
 
     init() {}
 
-    /// 고른 목록 — 고르지 않았거나 찾을 수 없으면 '오늘'
-    func selection() async -> ListSelection {
-        await ReminderListOptionsProvider.selection(for: list)
-    }
 }
 #endif

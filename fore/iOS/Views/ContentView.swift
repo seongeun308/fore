@@ -24,6 +24,7 @@ struct ContentView: View {
             await viewModel.initialize()
             #if os(iOS)
             TodayActivityController.shared.startObserving()
+            WidgetRefresher.shared.startObserving()
             await TodayActivityController.shared.refresh()
             #endif
         }

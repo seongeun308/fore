@@ -23,6 +23,7 @@ struct TodayProgressCountText: View {
             .fontDesign(.rounded)
             .monospacedDigit()
             .contentTransition(.numericText())
+            .widgetAccentable()
             .accessibilityLabel("\(state.totalCount)개 중 \(state.completedCount)개 완료")
     }
 }

@@ -18,9 +18,20 @@ enum ReminderSnapshotBuilder {
     }
 
     static func load(selection: ListSelection, using service: EventKitService) async throws -> Result {
-        let todayStart = Calendar.current.startOfDay(for: Date())
         let lists = await service.fetchAllLists()
-        let reminders = try await service.fetchReminders(in: lists, completedSince: todayStart)
+        return try await load(selection: selection, lists: lists, using: service)
+    }
+
+    /// 이미 읽은 목록으로 만든다. 일반 목록을 골랐으면 그 목록의 미리알림만 읽는다
+    static func load(selection: ListSelection, lists: [ReminderList], using service: EventKitService) async throws -> Result {
+        let todayStart = Calendar.current.startOfDay(for: Date())
+        var targets = lists
+        if case .list(let id) = selection {
+            let selected = lists.filter { $0.id == id }
+            // 목록이 삭제됐으면 전체를 읽어 기본값('오늘')으로 넘어간다
+            if !selected.isEmpty { targets = selected }
+        }
+        let reminders = try await service.fetchReminders(in: targets, completedSince: todayStart)
         return make(selection: selection, lists: lists, reminders: reminders, now: Date())
     }
 

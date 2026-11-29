@@ -39,6 +39,8 @@ struct TodayLockScreenView: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(TodayActivityStyle.accent(for: state))
                 .lineLimit(1)
+                // 홈 화면 틴트·투명 모드에서 강조색으로 남긴다
+                .widgetAccentable()
 
             if state.hiddenCount > 0 {
                 Text("외 \(state.hiddenCount)개")
@@ -88,6 +90,7 @@ struct TodayLockScreenView: View {
         ProgressView(value: state.progress)
             .progressViewStyle(.linear)
             .tint(TodayActivityStyle.progressTint(for: state))
+            .widgetAccentable()
     }
 }
 
