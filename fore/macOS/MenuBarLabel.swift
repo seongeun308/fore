@@ -6,7 +6,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// 메뉴바 아이콘 — 오늘까지 해야 할 일이 남아 있으면 개수를 함께 보여준다
+/// 메뉴바 아이콘 — 오늘 마감인 할 일이 남아 있으면 개수를 함께 보여준다
 /// 팝오버를 열지 않아도 할 일을 '앞에 꺼내놓는' 포어의 핵심 표면
 struct MenuBarLabel: View {
     let count: Int

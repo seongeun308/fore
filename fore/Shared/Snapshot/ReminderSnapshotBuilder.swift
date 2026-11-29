@@ -60,7 +60,7 @@ enum ReminderSnapshotBuilder {
         switch target {
         case .smart(let smartList):
             // 시간에 관한 스마트 목록은 시간순, '전체'는 메뉴바처럼 생성일 순
-            let filtered = visible.filter { smartList.includes($0, tomorrowStart: tomorrowStart) }
+            let filtered = visible.filter { smartList.includes($0, todayStart: todayStart, tomorrowStart: tomorrowStart) }
             items = smartList == .all
                 ? filtered.sorted(by: ReminderOrdering.isOrderedByCreation)
                 : filtered.sorted { ReminderOrdering.isOrderedByTime($0, $1, calendar: calendar) }

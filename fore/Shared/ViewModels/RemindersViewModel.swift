@@ -61,7 +61,7 @@ final class RemindersViewModel {
     private(set) var listGroups: [ListGroup] = []
     private var listColors: [String: CGColor] = [:]
 
-    /// 오늘까지 해야 하는(기한 지남 + 오늘) 미완료 미리알림 수 — 메뉴바 아이콘 옆에 표시
+    /// 오늘 마감인 미완료 미리알림 수 — 메뉴바 아이콘 옆에 표시
     var dueTodayRemainingCount: Int {
         remainingCountBySmartList[.today] ?? 0
     }
@@ -170,7 +170,7 @@ final class RemindersViewModel {
         var smartCounts: [SmartList: Int] = [:]
         for smartList in SmartList.allCases {
             smartCounts[smartList] = allVisible.lazy.filter {
-                !$0.isCompleted && smartList.includes($0, tomorrowStart: tomorrowStart)
+                !$0.isCompleted && smartList.includes($0, todayStart: cutoff, tomorrowStart: tomorrowStart)
             }.count
         }
         remainingCountBySmartList = smartCounts
@@ -178,7 +178,7 @@ final class RemindersViewModel {
         let selectedItems: [ReminderItem]
         switch selection {
         case .smart(let smartList):
-            selectedItems = allVisible.filter { smartList.includes($0, tomorrowStart: tomorrowStart) }
+            selectedItems = allVisible.filter { smartList.includes($0, todayStart: cutoff, tomorrowStart: tomorrowStart) }
         case .list(let id):
             selectedItems = visibleByList[id] ?? []
         }
