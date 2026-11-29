@@ -9,6 +9,10 @@ import SwiftUI
 enum TodayActivityStyle {
     static let done = Color.green
 
+    /// 머리글의 목록 이름과 진행 개수(3/6)에 같이 쓰는 글꼴 — 한 줄에서 같은 크기로 나란히 보이게 한다
+    /// 기본 미리알림 위젯의 목록 이름과 같은 크기(15pt, semibold)
+    static let headerFont: Font = .subheadline.weight(.semibold)
+
     /// 목록 색
     static func accent(for state: TodayActivityAttributes.ContentState) -> Color {
         Color(state.accent)

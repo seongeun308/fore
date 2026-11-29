@@ -28,11 +28,6 @@ struct ContentView: View {
             await TodayActivityController.shared.refresh()
             #endif
         }
-        // Live Activity를 누르면 시스템이 주소를 포어에 먼저 넘긴다. 받은 미리알림 앱 주소를 그대로 열어 준다
-        .onOpenURL { url in
-            guard url.scheme == "x-apple-reminderkit" else { return }
-            openURL(url)
-        }
         .onChange(of: scenePhase) { _, phase in
             // Live Activity는 앱이 앞에 있을 때만 새로 시작할 수 있어, 앱을 열 때마다 확인한다
             guard phase == .active else { return }
@@ -65,6 +60,16 @@ struct ContentView: View {
 
     private var settingsList: some View {
         List {
+            Section {
+                Button {
+                    openURL(Self.remindersAppURL)
+                } label: {
+                    Label("미리 알림 열기", systemImage: "arrow.up.forward.app")
+                }
+            } footer: {
+                Text("할 일을 추가하거나 고치는 건 미리 알림 앱에서 해요.")
+            }
+
             #if os(iOS)
             LiveActivitySettingSection(openSettings: openSettings)
             #endif
@@ -78,6 +83,9 @@ struct ContentView: View {
             }
         }
     }
+
+    /// 미리알림 앱 첫 화면 — 특정 목록으로 바로 가는 주소는 공개 형식이 아니라 동작이 일정하지 않아 쓰지 않는다
+    private static let remindersAppURL = URL(string: "x-apple-reminderkit://")!
 
     private func openSettings() {
         #if os(iOS)

@@ -49,8 +49,7 @@ struct ReminderListWidgetView: View {
     private func message(title: String, accent: Color, text: LocalizedStringKey, systemImage: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .font(TodayActivityStyle.headerFont)
                 .foregroundStyle(accent)
                 .lineLimit(1)
             Spacer(minLength: 0)

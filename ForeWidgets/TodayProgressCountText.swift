@@ -9,7 +9,7 @@ import WidgetKit
 /// "3/6" 진행 개수 — 완료 수는 강조색, 전체 수는 흐리게
 struct TodayProgressCountText: View {
     let state: TodayActivityAttributes.ContentState
-    var font: Font = .headline
+    var font: Font = TodayActivityStyle.headerFont
 
     var body: some View {
         let completed = Text("\(state.completedCount)")

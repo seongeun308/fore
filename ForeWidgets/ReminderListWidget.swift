@@ -14,8 +14,8 @@ struct ReminderListWidget: Widget {
             intent: SelectReminderListIntent.self,
             provider: ReminderListProvider()
         ) { entry in
+            // 누르면 포어가 열린다 — 위젯은 다른 앱을 바로 열 수 없어, 미리알림으로 보내면 포어를 거쳐 화면이 한 번 번쩍인다
             ReminderListWidgetView(entry: entry)
-                .widgetURL(URL(string: "x-apple-reminderkit://"))
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("미리알림 목록")

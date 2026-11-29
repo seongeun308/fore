@@ -31,10 +31,6 @@ nonisolated struct TodayActivityAttributes: ActivityAttributes {
         var hiddenCount: Int { max(totalCount - items.count, 0) }
         var progress: Double { totalCount == 0 ? 0 : Double(completedCount) / Double(totalCount) }
         var isAllDone: Bool { totalCount > 0 && remainingCount == 0 }
-
-        /// 카드·아일랜드를 눌렀을 때 열 미리알림 앱 첫 화면.
-        /// 특정 목록으로 바로 가는 주소(REMCDList)는 공개 형식이 아니라 목록 대신 첫 화면이 열리는 경우가 있어 쓰지 않는다
-        var remindersURL: URL { URL(string: "x-apple-reminderkit://")! }
     }
 
     /// 항목 하나 — Live Activity 데이터는 4KB 제한이 있어 필요한 값만 담는다
