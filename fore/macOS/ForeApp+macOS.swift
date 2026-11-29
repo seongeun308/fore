@@ -15,7 +15,8 @@ extension foreApp {
             MenuBarView()
                 .environment(viewModel)
         } label: {
-            MenuBarLabel(count: viewModel.dueTodayRemainingCount)
+            // 헤더에서 고른 목록의 남은 할 일 수 — 목록을 바꾸면 아이콘 옆 개수도 함께 바뀐다
+            MenuBarLabel(count: viewModel.remainingCount, listTitle: viewModel.selectionTitle)
         }
         .menuBarExtraStyle(.window)
     }

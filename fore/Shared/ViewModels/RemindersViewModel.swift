@@ -49,7 +49,7 @@ final class RemindersViewModel {
 
     /// 날짜 섹션별로 정렬된 미리알림 (선택 기준)
     private(set) var sectionedReminders: [ReminderSection] = []
-    /// 선택한 대상에서 아직 완료하지 않은 미리알림 수
+    /// 선택한 대상에서 아직 완료하지 않은 미리알림 수 — 헤더 배지와 메뉴바 아이콘 옆에 표시
     private(set) var remainingCount = 0
     /// 선택한 대상에 표시할 미리알림이 있는지 (오늘 완료한 항목 포함)
     private(set) var hasVisibleReminders = false
@@ -61,10 +61,6 @@ final class RemindersViewModel {
     private(set) var listGroups: [ListGroup] = []
     private var listColors: [String: CGColor] = [:]
 
-    /// 오늘 마감인 미완료 미리알림 수 — 메뉴바 아이콘 옆에 표시
-    var dueTodayRemainingCount: Int {
-        remainingCountBySmartList[.today] ?? 0
-    }
 
     /// 계정 하나에 속한 목록 묶음
     struct ListGroup: Identifiable {
@@ -210,6 +206,16 @@ final class RemindersViewModel {
         case .list(let id):
             guard !items.isEmpty else { return [] }
             return [ReminderSection(id: "list:\(id)", title: "", items: items.sorted(by: ReminderOrdering.isOrderedByCreation))]
+        case .smart(.today):
+            // '오늘'은 오늘 마감인 항목뿐이라 '오늘' 구역 제목이 중복된다 — 일반 목록처럼 제목 없이 한 구역으로
+            // id는 오늘 구역 그대로 두어, 행에 날짜 없이 시간만 표시하는 규칙을 유지한다
+            guard !items.isEmpty else { return [] }
+            let calendar = Calendar.current
+            return [ReminderSection(
+                id: "date:\(ReminderDateSection.today)",
+                title: "",
+                items: items.sorted { ReminderOrdering.isOrderedByTime($0, $1, calendar: calendar) }
+            )]
         case .smart:
             return Self.makeDateSections(from: items)
         }
