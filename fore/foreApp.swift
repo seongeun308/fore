@@ -17,6 +17,8 @@ struct foreApp: App {
         #if os(macOS)
         // 메뉴바 아이콘에 개수를 바로 보여주기 위해 팝오버를 열기 전에 미리 불러온다
         Task { await viewModel.initialize() }
+        // 메뉴바 아이콘 우클릭 시 '포어 종료' 메뉴
+        MenuBarContextMenu.shared.install()
         #endif
     }
 
