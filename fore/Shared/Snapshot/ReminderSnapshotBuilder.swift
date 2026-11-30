@@ -17,13 +17,47 @@ enum ReminderSnapshotBuilder {
         let resolvedSelection: ListSelection
     }
 
-    static func load(selection: ListSelection, using service: EventKitService) async throws -> Result {
+    static func load(
+        selection: ListSelection,
+        heldCompletion: [String: Bool] = [:],
+        using service: EventKitService
+    ) async throws -> Result {
         let lists = await service.fetchAllLists()
-        return try await load(selection: selection, lists: lists, using: service)
+        return try await load(selection: selection, lists: lists, heldCompletion: heldCompletion, using: service)
     }
 
     /// 이미 읽은 목록으로 만든다. 일반 목록을 골랐으면 그 목록의 미리알림만 읽는다
-    static func load(selection: ListSelection, lists: [ReminderList], using service: EventKitService) async throws -> Result {
+    /// `heldCompletion`: 방금 체크·해제해 잠깐 제자리에 둘 항목 → 체크하기 전 완료 상태 (메뉴바와 같은 동작)
+    static func load(
+        selection: ListSelection,
+        lists: [ReminderList],
+        heldCompletion: [String: Bool] = [:],
+        using service: EventKitService
+    ) async throws -> Result {
+        let reminders = try await fetchReminders(selection: selection, lists: lists, using: service)
+        return make(selection: selection, lists: lists, reminders: reminders, heldCompletion: heldCompletion, now: Date())
+    }
+
+    /// 한 번 읽어 '붙잡은 자리'와 '풀린 뒤' 두 상태를 만든다 — 위젯 타임라인에서 붙잡기가 풀리는 때 자리를 옮기는 데 쓴다
+    static func loadHeldAndSettled(
+        selection: ListSelection,
+        lists: [ReminderList],
+        heldCompletion: [String: Bool],
+        using service: EventKitService
+    ) async throws -> (held: Result, settled: Result) {
+        let reminders = try await fetchReminders(selection: selection, lists: lists, using: service)
+        let now = Date()
+        return (
+            make(selection: selection, lists: lists, reminders: reminders, heldCompletion: heldCompletion, now: now),
+            make(selection: selection, lists: lists, reminders: reminders, now: now)
+        )
+    }
+
+    private static func fetchReminders(
+        selection: ListSelection,
+        lists: [ReminderList],
+        using service: EventKitService
+    ) async throws -> [ReminderItem] {
         let todayStart = Calendar.current.startOfDay(for: Date())
         var targets = lists
         if case .list(let id) = selection {
@@ -31,11 +65,16 @@ enum ReminderSnapshotBuilder {
             // 목록이 삭제됐으면 전체를 읽어 기본값('오늘')으로 넘어간다
             if !selected.isEmpty { targets = selected }
         }
-        let reminders = try await service.fetchReminders(in: targets, completedSince: todayStart)
-        return make(selection: selection, lists: lists, reminders: reminders, now: Date())
+        return try await service.fetchReminders(in: targets, completedSince: todayStart)
     }
 
-    static func make(selection: ListSelection, lists: [ReminderList], reminders: [ReminderItem], now: Date) -> Result {
+    static func make(
+        selection: ListSelection,
+        lists: [ReminderList],
+        reminders: [ReminderItem],
+        heldCompletion: [String: Bool] = [:],
+        now: Date
+    ) -> Result {
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: now)
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart)!
@@ -54,6 +93,14 @@ enum ReminderSnapshotBuilder {
             return (item.completionDate ?? .distantPast) >= todayStart
         }
 
+        // 정렬에만 쓰는 항목 — 자리를 붙잡아 둔 항목은 체크하기 전 상태로 자리를 잡는다
+        let sortingKey: (ReminderItem) -> ReminderItem = { item in
+            guard let held = heldCompletion[item.id] else { return item }
+            var copy = item
+            copy.isCompleted = held
+            return copy
+        }
+
         let items: [ReminderItem]
         let title: String
         let accent: CGColor?
@@ -62,12 +109,13 @@ enum ReminderSnapshotBuilder {
             // 시간에 관한 스마트 목록은 시간순, '전체'는 메뉴바처럼 생성일 순
             let filtered = visible.filter { smartList.includes($0, todayStart: todayStart, tomorrowStart: tomorrowStart) }
             items = smartList == .all
-                ? filtered.sorted(by: ReminderOrdering.isOrderedByCreation)
-                : filtered.sorted { ReminderOrdering.isOrderedByTime($0, $1, calendar: calendar) }
+                ? filtered.sorted { ReminderOrdering.isOrderedByCreation(sortingKey($0), sortingKey($1)) }
+                : filtered.sorted { ReminderOrdering.isOrderedByTime(sortingKey($0), sortingKey($1), calendar: calendar) }
             title = smartList.title
             accent = smartList.color
         case .list(let id):
-            items = visible.filter { $0.listID == id }.sorted(by: ReminderOrdering.isOrderedByCreation)
+            items = visible.filter { $0.listID == id }
+                .sorted { ReminderOrdering.isOrderedByCreation(sortingKey($0), sortingKey($1)) }
             title = lists.first { $0.id == id }?.title ?? ""
             accent = colors[id]
         }

@@ -16,7 +16,9 @@ struct ReminderListWidget: Widget {
         ) { entry in
             // 누르면 포어가 열린다 — 위젯은 다른 앱을 바로 열 수 없어, 미리알림으로 보내면 포어를 거쳐 화면이 한 번 번쩍인다
             ReminderListWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) {
+                    TodayActivityStyle.widgetBackground
+                }
         }
         .configurationDisplayName("미리알림 목록")
         .description("고른 목록의 할 일을 6개까지 보여주고, 바로 완료할 수 있어요.")

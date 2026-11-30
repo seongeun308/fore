@@ -14,6 +14,7 @@ import EventKit
 import Foundation
 import Observation
 import os
+import UIKit
 
 @Observable
 final class TodayActivityController {
@@ -47,7 +48,7 @@ final class TodayActivityController {
 
     private static let enabledKey = "liveActivityEnabled"
     private static let selectionKey = "liveActivitySelection"
-    private static let refreshDebounce: Duration = .milliseconds(300)
+    private static let refreshDebounce: Duration = .milliseconds(150)
 
     private init() {}
 
@@ -99,14 +100,72 @@ final class TodayActivityController {
         }
     }
 
-    // MARK: - 완료 처리 (Live Activity 버튼)
+    // MARK: - 완료 처리 (Live Activity·위젯 버튼)
+    //
+    // 체크 표시는 바로 바뀌고, 잠시(CompletionHoldStore.duration) 뒤 완료 항목은 아래로·해제한 항목은 원래 자리로 옮겨진다.
+    // 바로 옮기면 누른 자리에 다른 항목이 올라와 체크가 안 된 것처럼 보이고, 연달아 체크하기도 어렵다.
+    // 붙잡아 둔 항목은 App Group 저장소에 적어 두어 홈 화면 위젯도 같은 자리를 지킨다
 
-    func setCompletion(ofReminderWithID id: String, to isCompleted: Bool) async throws {
-        try await service.setCompletion(ofReminderWithID: id, to: isCompleted)
-        // 앱이 백그라운드에서 깨어난 경우 변경 알림을 기다리지 않고 바로 반영한다
-        // (홈 화면 위젯의 체크 원도 이 인텐트를 쓰므로 위젯도 함께 다시 그린다)
+    func setCompletion(ofReminderWithID id: String, to isCompleted: Bool, waitsForReorder: Bool) async throws {
+        CompletionHoldStore.hold(id: id, previousState: !isCompleted)
+
+        // 1. 저장을 기다리지 않고 화면부터 바꾼다 (같은 자리에서 체크 표시만)
+        await showCompletion(ofReminderWithID: id, as: isCompleted)
+
+        // 2. 저장 — 실패하면 붙잡아 둔 자리를 풀고 실제 상태로 되돌린다
+        do {
+            try await service.setCompletion(ofReminderWithID: id, to: isCompleted)
+        } catch {
+            CompletionHoldStore.release(id: id)
+            await refresh()
+            WidgetRefresher.shared.reload()
+            throw error
+        }
+
+        // 3. 기다리는 시간은 저장이 끝난 지금부터 잰다 (앱이 깨어나는 데 걸린 시간을 빼지 않도록)
+        let until = CompletionHoldStore.restartTimer()
+        // 홈 화면 위젯도 다시 그리게 한다 (위젯은 붙잡기가 풀리는 때 스스로 자리를 옮긴다)
         WidgetRefresher.shared.reload()
+
+        if waitsForReorder {
+            // 실시간 현황에서 눌렀을 때 — 인텐트가 실행 중이어야 잠금화면이 갱신을 바로 그리므로, 자리를 옮길 때까지 기다린다
+            holdReleaseTask?.cancel()
+            await releaseHold(at: until)
+        } else {
+            // 위젯에서 눌렀을 때 — 위젯은 인텐트가 끝나야 다시 그려지므로 바로 끝내고, 현황은 뒤에서 옮긴다
+            scheduleHoldRelease(at: until)
+        }
+    }
+
+    /// 붙잡기가 풀리는 때까지 기다렸다가 자리를 옮긴다.
+    /// 그 사이 다른 항목을 체크해 붙잡기가 늘어났으면, 그 체크가 끝날 때 한꺼번에 옮긴다
+    private func releaseHold(at until: Date) async {
+        try? await Task.sleep(for: .seconds(max(until.timeIntervalSinceNow, 0) + 0.05))
+        guard !Task.isCancelled, CompletionHoldStore.current() == nil else { return }
         await refresh()
+    }
+
+    private var holdReleaseTask: Task<Void, Never>?
+
+    /// 붙잡기가 풀리면 실시간 현황의 자리를 옮긴다. 인텐트가 끝난 뒤에도 앱이 그때까지 깨어 있도록 백그라운드 시간을 얻는다
+    private func scheduleHoldRelease(at until: Date) {
+        holdReleaseTask?.cancel()
+        let backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "포어 자리 옮기기", expirationHandler: nil)
+        holdReleaseTask = Task {
+            defer { UIApplication.shared.endBackgroundTask(backgroundTask) }
+            await releaseHold(at: until)
+        }
+    }
+
+    /// 떠 있는 현황에서 그 항목의 체크 표시와 진행 개수만 바꾼다 — 다시 읽지 않아 바로 반영된다
+    private func showCompletion(ofReminderWithID id: String, as isCompleted: Bool) async {
+        guard let activity = Activity<TodayActivityAttributes>.activities.first else { return }
+        var state = activity.content.state
+        guard let index = state.items.firstIndex(where: { $0.id == id }),
+              state.items[index].isCompleted != isCompleted else { return }
+        state.items[index].isCompleted = isCompleted
+        state.completedCount += isCompleted ? 1 : -1
+        await activity.update(ActivityContent(state: state, staleDate: activity.content.staleDate))
     }
 
     // MARK: - 갱신
@@ -158,12 +217,36 @@ final class TodayActivityController {
     // MARK: - 상태 만들기
 
     private func makeState() async throws -> TodayActivityAttributes.ContentState {
-        let result = try await ReminderSnapshotBuilder.load(selection: selection, using: service)
+        let result = try await ReminderSnapshotBuilder.load(
+            selection: selection,
+            heldCompletion: CompletionHoldStore.current()?.items ?? [:],
+            using: service
+        )
         // 고른 목록이 삭제됐으면 저장된 선택도 기본값(오늘)으로 돌린다
         if result.resolvedSelection != selection {
             selection = result.resolvedSelection
         }
-        return result.state
+        var state = result.state
+        state.isDarkAppearance = isDarkAppearance()
+        return state
+    }
+
+    /// 앱 화면이 알려준 라이트·다크 모드 — 화면이 떠 있으면 SwiftUI가 아는 값이 가장 정확하다
+    private var reportedDarkAppearance: Bool?
+
+    /// 앱 화면에서 라이트·다크 모드가 정해지거나 바뀌었을 때 부른다. 바뀌었으면 현황을 바로 다시 그린다
+    func updateAppearance(isDark: Bool) async {
+        guard reportedDarkAppearance != isDark else { return }
+        reportedDarkAppearance = isDark
+        await refresh()
+    }
+
+    /// 지금 기기가 다크 모드인지 — 화면이 알려준 값을 먼저 쓰고, 화면 없이 깨어났으면 기기 특성을 본다
+    private func isDarkAppearance() -> Bool {
+        if let reportedDarkAppearance { return reportedDarkAppearance }
+        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
+        let traits = scene?.screen.traitCollection ?? UITraitCollection.current
+        return traits.userInterfaceStyle == .dark
     }
 
     private static func tomorrowStart() -> Date {

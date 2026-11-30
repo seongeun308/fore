@@ -11,7 +11,7 @@ struct TodayLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TodayActivityAttributes.self) { context in
             // 누르면 포어가 열린다 (위젯과 같은 이유로 미리알림으로 바로 보내지 않는다)
-            TodayLockScreenView(state: context.state, isStale: context.isStale)
+            TodayLockScreenActivityView(state: context.state, isStale: context.isStale)
         } dynamicIsland: { context in
             let state = context.state
             return DynamicIsland {

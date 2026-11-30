@@ -25,6 +25,9 @@ nonisolated struct TodayActivityAttributes: ActivityAttributes {
         var totalCount: Int
         /// 그중 완료한 수
         var completedCount: Int
+        /// 기기의 다크 모드 여부 — 잠금화면은 시스템 설정과 상관없이 어둡게 그려져, 앱이 알려준 값으로 맞춘다.
+        /// 이전 버전에서 시작한 현황에는 값이 없을 수 있어 옵셔널 (없으면 시스템이 정한 대로)
+        var isDarkAppearance: Bool? = nil
 
         var remainingCount: Int { totalCount - completedCount }
         /// 화면에 다 못 그린 항목 수

@@ -18,7 +18,7 @@ final class WidgetRefresher {
     private var pendingReloadTask: Task<Void, Never>?
 
     /// 연속된 변경 알림을 하나로 묶는 대기 시간
-    private static let reloadDebounce: Duration = .milliseconds(300)
+    private static let reloadDebounce: Duration = .milliseconds(150)
 
     private init() {}
 

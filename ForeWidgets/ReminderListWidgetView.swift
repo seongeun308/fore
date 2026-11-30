@@ -13,7 +13,7 @@ struct ReminderListWidgetView: View {
     var body: some View {
         switch entry.content {
         case .ready(let state) where state.totalCount > 0:
-            TodayLockScreenView(state: state, isStale: false)
+            TodayLockScreenView(state: state, isStale: false, fillsHeight: true)
         case .ready(let state):
             message(
                 title: state.title,
@@ -60,7 +60,7 @@ struct ReminderListWidgetView: View {
                 .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 16)
         .padding(.vertical, 16)
     }
 }
