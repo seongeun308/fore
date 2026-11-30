@@ -22,6 +22,8 @@ nonisolated struct ReminderItem: Identifiable, Hashable {
     var listID: String
     /// 생성 시각 — 다른 기준이 모두 같을 때의 마지막 정렬 기준 (미리알림 앱에서 새 항목이 아래에 붙는 순서와 비슷)
     var creationDate: Date?
+    /// 위치 알림이 있는지 (도착·출발 시 알림) — 사용자 스마트 목록의 '위치' 조건에 쓴다
+    var hasLocationAlarm: Bool = false
 
     nonisolated init(from reminder: EKReminder) {
         self.id = reminder.calendarItemIdentifier
@@ -36,13 +38,15 @@ nonisolated struct ReminderItem: Identifiable, Hashable {
         self.priority = reminder.priority
         self.listID = reminder.calendar.calendarIdentifier
         self.creationDate = reminder.creationDate
+        self.hasLocationAlarm = reminder.alarms?.contains { $0.structuredLocation != nil } ?? false
     }
 
     // 미리보기 전용 초기화
     init(id: String, title: String, notes: String? = nil, isCompleted: Bool = false,
          completionDate: Date? = nil, dueDate: Date? = nil,
          hasDueDate: Bool = true, hasDueTime: Bool = true,
-         priority: Int = 0, listID: String, creationDate: Date? = nil) {
+         priority: Int = 0, listID: String, creationDate: Date? = nil,
+         hasLocationAlarm: Bool = false) {
         self.id = id
         self.title = title
         self.notes = notes
@@ -54,6 +58,7 @@ nonisolated struct ReminderItem: Identifiable, Hashable {
         self.priority = priority
         self.listID = listID
         self.creationDate = creationDate
+        self.hasLocationAlarm = hasLocationAlarm
     }
 }
 

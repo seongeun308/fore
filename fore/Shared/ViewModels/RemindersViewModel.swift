@@ -26,6 +26,10 @@ final class RemindersViewModel {
     private(set) var remindersByList: [String: [ReminderItem]] = [:] {
         didSet { recomputeDerivedState() }
     }
+    /// 포어에서 만든 사용자 스마트 목록 (메뉴·선택용) — 저장소가 바뀌면 다시 읽는다
+    private(set) var customSmartLists: [CustomSmartList] = CustomSmartListStore.load() {
+        didSet { recomputeDerivedState() }
+    }
     private(set) var authorizationStatus: AuthorizationStatus = .notDetermined
     private(set) var error: AppError?
 
@@ -56,6 +60,8 @@ final class RemindersViewModel {
     private(set) var hasVisibleReminders = false
     /// 목록별 남은 미리알림 수 (선택과 무관 — 메뉴용)
     private(set) var remainingCountByList: [String: Int] = [:]
+    /// 사용자 스마트 목록별 남은 미리알림 수 (메뉴용)
+    private(set) var remainingCountByCustomList: [String: Int] = [:]
     /// 스마트 목록별 남은 미리알림 수 (선택과 무관 — 메뉴용)
     private(set) var remainingCountBySmartList: [SmartList: Int] = [:]
     /// 계정별로 묶은 목록 (메뉴용)
@@ -75,11 +81,22 @@ final class RemindersViewModel {
         listColors[id]
     }
 
+    /// 이 사용자 스마트 목록에 지금 들어가는 남은 할 일 수 — 만들기·편집 화면에서 조건을 바꿀 때 바로 보여준다
+    func remainingCount(matching custom: CustomSmartList) -> Int {
+        let todayStart = Self.completedVisibilityCutoff()
+        return remindersByList.values.lazy
+            .flatMap { $0 }
+            .filter { !$0.isCompleted && custom.includes($0, todayStart: todayStart) }
+            .count
+    }
+
     /// 현재 선택의 이름
     var selectionTitle: String {
         switch selection {
         case .smart(let smartList):
             return smartList.title
+        case .custom(let id):
+            return customSmartLists.first { $0.id == id }?.name ?? SmartList.today.title
         case .list(let id):
             return lists.first { $0.id == id }?.title ?? SmartList.today.title
         }
@@ -90,6 +107,8 @@ final class RemindersViewModel {
         switch selection {
         case .smart(let smartList):
             return smartList.color
+        case .custom(let id):
+            return customSmartLists.first { $0.id == id }?.color.cgColor ?? SmartList.today.color
         case .list(let id):
             return listColors[id] ?? SmartList.all.color
         }
@@ -150,6 +169,10 @@ final class RemindersViewModel {
             selection = .default
             return
         }
+        if case .custom(let id) = selection, !customSmartLists.contains(where: { $0.id == id }) {
+            selection = .default
+            return
+        }
 
         let cutoff = Self.completedVisibilityCutoff()
         let tomorrowStart = Calendar.current.date(byAdding: .day, value: 1, to: cutoff)!
@@ -171,11 +194,17 @@ final class RemindersViewModel {
             }.count
         }
         remainingCountBySmartList = smartCounts
+        remainingCountByCustomList = Dictionary(uniqueKeysWithValues: customSmartLists.map { custom in
+            (custom.id, allVisible.lazy.filter { !$0.isCompleted && custom.includes($0, todayStart: cutoff) }.count)
+        })
 
         let selectedItems: [ReminderItem]
         switch selection {
         case .smart(let smartList):
             selectedItems = allVisible.filter { smartList.includes($0, todayStart: cutoff, tomorrowStart: tomorrowStart) }
+        case .custom(let id):
+            let custom = customSmartLists.first { $0.id == id }
+            selectedItems = custom.map { custom in allVisible.filter { custom.includes($0, todayStart: cutoff) } } ?? []
         case .list(let id):
             selectedItems = visibleByList[id] ?? []
         }
@@ -231,7 +260,8 @@ final class RemindersViewModel {
                 title: "",
                 items: items.sorted { ReminderOrdering.isOrderedByTime(key($0), key($1), calendar: calendar) }
             )]
-        case .smart:
+        case .smart, .custom:
+            // 사용자 스마트 목록도 날짜 조건이 많아 '예정'처럼 날짜 구역으로 나눈다
             return Self.makeDateSections(from: items, sortingKey: key)
         }
     }
@@ -330,6 +360,13 @@ final class RemindersViewModel {
                 scheduleReload()
             }
         }
+        // 사용자 스마트 목록을 만들거나 고치면 메뉴와 선택 목록을 다시 계산한다
+        customListObservationTask?.cancel()
+        customListObservationTask = Task {
+            for await _ in NotificationCenter.default.notifications(named: CustomSmartListStore.didChangeNotification) {
+                customSmartLists = CustomSmartListStore.load()
+            }
+        }
         // 자정이 지나면 '오늘' 기준과 완료 항목 노출 기준이 바뀐다.
         // 팝오버가 닫혀 있어도 메뉴바 개수가 맞도록 뷰가 아닌 여기서 감시한다
         dayChangeObservationTask?.cancel()
@@ -341,6 +378,7 @@ final class RemindersViewModel {
     }
 
     private var dayChangeObservationTask: Task<Void, Never>?
+    private var customListObservationTask: Task<Void, Never>?
 
     /// 짧은 시간에 몰린 변경 알림은 마지막 한 번만 다시 불러온다
     private func scheduleReload() {

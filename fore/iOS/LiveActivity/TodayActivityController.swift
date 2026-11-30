@@ -78,6 +78,13 @@ final class TodayActivityController {
                     self?.scheduleRefresh()
                 }
             },
+            // 사용자 스마트 목록을 고치면 그 목록을 보여주는 현황·위젯을 다시 그린다
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: CustomSmartListStore.didChangeNotification) {
+                    self?.scheduleRefresh()
+                    WidgetRefresher.shared.reload()
+                }
+            },
             Task { [weak self] in
                 for await allowed in ActivityAuthorizationInfo().activityEnablementUpdates {
                     self?.areActivitiesAllowed = allowed

@@ -68,6 +68,8 @@
 			membershipExceptions = (
 				Shared/LiveActivity/TodayActivityAttributes.swift,
 				Shared/LiveActivity/ToggleReminderIntent.swift,
+				Shared/Models/CustomSmartList.swift,
+				Shared/Models/CustomSmartListStore.swift,
 				Shared/Models/ListSelection.swift,
 				Shared/Models/ReminderItem.swift,
 				Shared/Models/ReminderList.swift,

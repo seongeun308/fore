@@ -50,17 +50,28 @@ nonisolated struct ReminderListOptionsProvider: DynamicOptionsProvider {
         return options(lists: lists).first { $0.label == label }?.selection
     }
 
-    /// 스마트 목록 → 계정별 목록 순서. 이름이 겹치면 계정 이름을 붙여 구분한다
+    /// 스마트 목록 → 사용자 스마트 목록 → 계정별 목록 순서. 이름이 겹치면 계정 이름(또는 '포어')을 붙여 구분한다
     /// 이미 읽은 목록을 받아, 위젯을 그릴 때 목록을 두 번 읽지 않게 한다
-    static func options(lists unsorted: [ReminderList]) -> [Option] {
+    static func options(
+        lists unsorted: [ReminderList],
+        customLists: [CustomSmartList] = CustomSmartListStore.load()
+    ) -> [Option] {
         let smartOptions = SmartList.allCases.map {
             Option(label: $0.title, selection: .smart($0), sourceTitle: nil)
         }
         let lists = unsorted.sorted(by: ReminderList.isOrderedForDisplay)
 
         var titleCounts: [String: Int] = [:]
-        for title in lists.map(\.title) + SmartList.allCases.map(\.title) {
+        for title in lists.map(\.title) + SmartList.allCases.map(\.title) + customLists.map(\.name) {
             titleCounts[title, default: 0] += 1
+        }
+        let customOptions = customLists.map { custom in
+            let isDuplicate = (titleCounts[custom.name] ?? 0) > 1
+            return Option(
+                label: isDuplicate ? "\(custom.name) · 포어" : custom.name,
+                selection: .custom(id: custom.id),
+                sourceTitle: nil
+            )
         }
         let listOptions = lists.map { list in
             let isDuplicate = (titleCounts[list.title] ?? 0) > 1
@@ -70,7 +81,7 @@ nonisolated struct ReminderListOptionsProvider: DynamicOptionsProvider {
                 sourceTitle: list.sourceTitle
             )
         }
-        return smartOptions + listOptions
+        return smartOptions + customOptions + listOptions
     }
 }
 #endif

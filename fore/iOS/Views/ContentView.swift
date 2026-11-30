@@ -83,6 +83,7 @@ struct ContentView: View {
 
             #if os(iOS)
             LiveActivitySettingSection(openSettings: openSettings)
+            CustomSmartListSection()
             #endif
 
             if let error = viewModel.error {
