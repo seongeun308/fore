@@ -28,9 +28,12 @@ struct TodayProgressCountText: View {
     }
 }
 
+// 미리보기 데이터는 DEBUG에서만 있어 Release 빌드에서 빠지도록 감싼다
+#if DEBUG
 #Preview("진행 개수", as: .content, using: TodayActivityAttributes()) {
     TodayLiveActivity()
 } contentStates: {
     TodayActivityAttributes.ContentState.previewInProgress
     TodayActivityAttributes.ContentState.previewAllDone
 }
+#endif

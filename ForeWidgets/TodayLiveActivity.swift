@@ -70,6 +70,8 @@ struct TodayLiveActivity: Widget {
     }
 }
 
+// 미리보기 데이터는 DEBUG에서만 있어 Release 빌드에서 빠지도록 감싼다
+#if DEBUG
 #Preview("잠금화면", as: .content, using: TodayActivityAttributes()) {
     TodayLiveActivity()
 } contentStates: {
@@ -96,3 +98,4 @@ struct TodayLiveActivity: Widget {
     TodayActivityAttributes.ContentState.previewInProgress
     TodayActivityAttributes.ContentState.previewAllDone
 }
+#endif
