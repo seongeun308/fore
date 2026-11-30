@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 앱과 위젯 확장이 체크 직후 '잠깐 제자리에 둘 항목'을 함께 보는 저장소 -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.kim.fore</string>
+	</array>
+</dict>
+</plist>

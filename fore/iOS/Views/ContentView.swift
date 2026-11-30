@@ -13,6 +13,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(RemindersViewModel.self) private var viewModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -28,12 +29,22 @@ struct ContentView: View {
             await TodayActivityController.shared.refresh()
             #endif
         }
+        #if os(iOS)
+        .task(id: colorScheme) {
+            // 잠금화면 현황은 앱이 알려준 라이트·다크 모드로 그려져, 모드가 바뀌면 바로 알린다.
+            // 앱이 뒤로 갈 때 iOS가 앱 전환기 스냅숏을 찍느라 0.1초쯤 반대 모드로 바꾸므로, 앞에 있을 때만 받는다
+            guard scenePhase == .active else { return }
+            await TodayActivityController.shared.updateAppearance(isDark: colorScheme == .dark)
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             // Live Activity는 앱이 앞에 있을 때만 새로 시작할 수 있어, 앱을 열 때마다 확인한다
             guard phase == .active else { return }
             Task {
                 await viewModel.initialize()
                 #if os(iOS)
+                // 앱이 뒤에 있는 동안 바뀐 모드를 반영한다 (updateAppearance는 바뀌었을 때만 다시 그린다)
+                await TodayActivityController.shared.updateAppearance(isDark: colorScheme == .dark)
                 await TodayActivityController.shared.refresh()
                 #endif
             }

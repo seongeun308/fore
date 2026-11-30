@@ -74,6 +74,7 @@
 				Shared/Models/ReminderOrdering.swift,
 				Shared/Models/SmartList.swift,
 				Shared/Services/EventKitService.swift,
+				Shared/Snapshot/CompletionHoldStore.swift,
 				Shared/Snapshot/ReminderSnapshotBuilder.swift,
 				Shared/WidgetConfiguration/ForeWidgetKind.swift,
 				Shared/WidgetConfiguration/ReminderListOptionsProvider.swift,
@@ -517,6 +518,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = fore/fore.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "fore/fore-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "fore/fore-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
@@ -526,6 +529,8 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_FILE[sdk=iphoneos*]" = "fore-iOS-Info.plist";
+				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "fore-iOS-Info.plist";
 				"INFOPLIST_KEY_LSUIElement[sdk=macosx*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
@@ -567,6 +572,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = fore/fore.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "fore/fore-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "fore/fore-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
@@ -576,6 +583,8 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_FILE[sdk=iphoneos*]" = "fore-iOS-Info.plist";
+				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "fore-iOS-Info.plist";
 				"INFOPLIST_KEY_LSUIElement[sdk=macosx*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
@@ -725,6 +734,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = XT8K9663Z2;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = ForeWidgets/ForeWidgets.entitlements;
 				INFOPLIST_FILE = ForeWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "포어";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -761,6 +771,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = XT8K9663Z2;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = ForeWidgets/ForeWidgets.entitlements;
 				INFOPLIST_FILE = ForeWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "포어";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";

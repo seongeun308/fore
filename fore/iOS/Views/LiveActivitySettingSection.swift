@@ -25,7 +25,11 @@ struct LiveActivitySettingSection: View {
             }
         } footer: {
             if controller.areActivitiesAllowed {
-                Text("고른 목록의 할 일과 진행 상황을 잠금화면에 띄우고, 다이내믹 아일랜드에는 진행 개수를 보여줘요. 체크 원을 누르면 바로 완료돼요.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("고른 목록의 할 일과 진행 상황을 잠금화면에 띄우고, 다이내믹 아일랜드에는 진행 개수를 보여줘요. 체크 원을 누르면 바로 완료돼요.")
+                    // iOS는 포어가 닫혀 있을 때 바뀐 라이트·다크 모드를 알려주지 않는다 (잠금화면은 늘 어두운 모드로 그린다)
+                    Text("포어를 열지 않은 채 라이트·다크 모드를 바꾸면, iOS 제한으로 포어를 한 번 열어야 잠금화면 색이 맞춰져요.")
+                }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("설정에서 포어의 '실시간 현황'을 허용해야 잠금화면에 표시할 수 있어요.")

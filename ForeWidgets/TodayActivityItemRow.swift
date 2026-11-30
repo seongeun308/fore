@@ -7,47 +7,39 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Live Activity 안의 미리알림 한 줄 — 체크 원을 누르면 앱을 열지 않고 완료/완료 취소한다
+/// Live Activity·위젯 안의 미리알림 한 줄 — 체크 원을 누르면 앱을 열지 않고 완료/완료 취소한다
+/// 기본 미리알림 위젯과 같은 모양: 13pt 보통 굵기 제목, 회색 테두리 원(21pt) — ReminderCheckToggleStyle 참고
 struct TodayActivityItemRow: View {
     let item: TodayActivityAttributes.Item
-    var font: Font = .subheadline
+    /// 실시간 현황이면 true, 홈 화면 위젯이면 false — 인텐트를 자리 이동까지 붙잡아 둘지 (ToggleReminderIntent 참고)
+    var waitsForReorder = true
+
+    /// 기본 미리알림 위젯 항목 글꼴 (13pt, 보통 굵기) — 글자 크기 설정을 따른다
+    static let titleFont: Font = .footnote
 
     var body: some View {
-        Button(intent: ToggleReminderIntent(reminderID: item.id, markCompleted: !item.isCompleted)) {
-            HStack(spacing: 7) {
-                // 메뉴바와 같이 체크 원을 목록 색으로 칠해 어느 목록인지 알 수 있게 한다
-                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .font(font)
-                    .foregroundStyle(listColor.opacity(item.isCompleted ? 0.7 : 1))
-
-                Text(item.title)
-                    .font(font)
-                    .fontWeight(.medium)
-                    .strikethrough(item.isCompleted)
-                    .foregroundStyle(item.isCompleted ? .secondary : .primary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+        // 버튼 대신 토글 — 누르는 순간 시스템이 체크 표시를 먼저 바꿔 그려, 앱이 깨어나 저장하기를 기다리지 않는다
+        Toggle(
+            isOn: item.isCompleted,
+            intent: ToggleReminderIntent(
+                reminderID: item.id,
+                markCompleted: !item.isCompleted,
+                waitsForReorder: waitsForReorder
+            )
+        ) {
+            Text(item.title)
+                .font(Self.titleFont)
+                .lineLimit(1)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(item.isCompleted ? .isSelected : [])
+        .toggleStyle(ReminderCheckToggleStyle(checkedColor: Color(item.color)))
         .accessibilityHint(item.isCompleted ? "완료 취소" : "완료로 표시")
     }
 
     /// 빈 칸 — 항목 줄과 같은 높이를 차지하지만 보이지 않는다
     static var emptySlot: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "circle")
-            Text(verbatim: " ").fontWeight(.medium)
-        }
-        .font(.subheadline)
-        .hidden()
-        .accessibilityHidden(true)
-    }
-
-    private var listColor: Color {
-        Color(item.color)
+        Color.clear
+            .frame(height: ReminderCheckToggleStyle.circleSize)
+            .accessibilityHidden(true)
     }
 }
 
