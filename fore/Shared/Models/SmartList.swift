@@ -44,10 +44,10 @@ nonisolated enum SmartList: String, CaseIterable, Identifiable {
     /// 미리알림 앱의 스마트 목록 색과 맞춘 시스템 색
     var color: CGColor {
         switch self {
-        case .today: return CGColor(red: 0.0, green: 0.48, blue: 1.0, alpha: 1)      // blue
-        case .scheduled: return CGColor(red: 1.0, green: 0.23, blue: 0.19, alpha: 1)  // red
-        case .all: return CGColor(red: 0.39, green: 0.39, blue: 0.40, alpha: 1)       // gray
-        case .priority: return CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)    // orange
+        case .today: return CGColor(srgbRed: 0.0, green: 0.48, blue: 1.0, alpha: 1)      // blue
+        case .scheduled: return CGColor(srgbRed: 1.0, green: 0.23, blue: 0.19, alpha: 1)  // red
+        case .all: return CGColor(srgbRed: 0.39, green: 0.39, blue: 0.40, alpha: 1)       // gray
+        case .priority: return CGColor(srgbRed: 1.0, green: 0.58, blue: 0.0, alpha: 1)    // orange
         }
     }
 

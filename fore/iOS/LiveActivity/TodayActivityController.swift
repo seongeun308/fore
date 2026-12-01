@@ -154,6 +154,14 @@ final class TodayActivityController {
 
     private var holdReleaseTask: Task<Void, Never>?
 
+    /// 위젯 확장이 체크를 저장한 뒤 — 실시간 현황을 지금 상태(붙잡은 자리 그대로)로 맞추고, 붙잡기가 풀리면 옮긴다
+    func syncAfterWidgetToggle() async {
+        await refresh()
+        if let until = CompletionHoldStore.current()?.until {
+            scheduleHoldRelease(at: until)
+        }
+    }
+
     /// 붙잡기가 풀리면 실시간 현황의 자리를 옮긴다. 인텐트가 끝난 뒤에도 앱이 그때까지 깨어 있도록 백그라운드 시간을 얻는다
     private func scheduleHoldRelease(at until: Date) {
         holdReleaseTask?.cancel()

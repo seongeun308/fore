@@ -6,13 +6,12 @@
 import SwiftUI
 import UIKit
 
-/// Live Activity 공통 색 — 표시 중인 목록의 색을 따르고, 다 끝내면 초록
+/// Live Activity·위젯 공통 색 — 다 끝냈을 때도 목록 색을 그대로 쓴다 (초록으로 바꾸지 않음)
 enum TodayActivityStyle {
-    static let done = Color.green
-
     /// 머리글의 목록 이름과 진행 개수(3/6)에 같이 쓰는 글꼴 — 한 줄에서 같은 크기로 나란히 보이게 한다
-    /// 기본 미리알림 위젯의 목록 이름과 같은 크기(15pt, semibold)
-    static let headerFont: Font = .subheadline.weight(.semibold)
+    /// 크기는 15pt(subheadline), 모양은 기본 미리알림 위젯의 목록 이름·개수와 같은 SF Pro Rounded Bold
+    /// (실기기 스크린샷에서 획 두께가 x높이의 약 25% — Bold)
+    static let headerFont: Font = .system(.subheadline, design: .rounded).bold()
 
     /// 홈 화면 위젯 배경 — 기본 미리알림 위젯과 같이 라이트는 흰색, 다크는 검정
     /// 시스템 배경(`systemBackground`)은 위젯에서 다크일 때 어두운 회색(#1C1C1E)이라,
@@ -26,9 +25,9 @@ enum TodayActivityStyle {
         Color(state.accent)
     }
 
-    /// 진행 막대·완료 수 색 — 다 끝내면 초록으로 바뀐다
+    /// 진행 막대·완료 수 색 — 다 끝내도 목록 색 그대로 (미리알림 앱처럼 목록 색으로 통일)
     static func progressTint(for state: TodayActivityAttributes.ContentState) -> Color {
-        state.isAllDone ? done : accent(for: state)
+        accent(for: state)
     }
 }
 

@@ -145,4 +145,10 @@ struct CustomSmartListTests {
         let list = try JSONDecoder().decode(CustomSmartList.self, from: Data(json.utf8))
         #expect(list.color == .preset(.purple))
     }
+
+    @Test func 없어진_예전_색은_같은_색으로_읽는다() throws {
+        let json = #"{"id":"a","name":"예전","color":"mint","matchesAll":true,"requiresLocation":false}"#
+        let list = try JSONDecoder().decode(CustomSmartList.self, from: Data(json.utf8))
+        #expect(list.color == .custom(red: 0.0, green: 0.78, blue: 0.75))
+    }
 }

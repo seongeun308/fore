@@ -39,7 +39,7 @@ struct TodayLiveActivity: Widget {
                 }
             } compactLeading: {
                 // 아일랜드는 계속 떠 있으므로 최소 정보만, 폭이 바뀌지 않게 한다.
-                // 진행 중엔 목록 색 체크리스트 아이콘, 다 끝내면 초록 체크
+                // 진행 중엔 체크리스트 아이콘, 다 끝내면 체크 — 둘 다 목록 색
                 Image(systemName: state.isAllDone ? "checkmark.circle.fill" : "checklist")
                     .foregroundStyle(TodayActivityStyle.progressTint(for: state))
                     .contentTransition(.symbolEffect(.replace))
@@ -49,14 +49,14 @@ struct TodayLiveActivity: Widget {
                     Text("완료")
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(TodayActivityStyle.done)
+                        .foregroundStyle(TodayActivityStyle.accent(for: state))
                 } else {
                     TodayProgressCountText(state: state, font: .caption)
                 }
             } minimal: {
                 if state.isAllDone {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(TodayActivityStyle.done)
+                        .foregroundStyle(TodayActivityStyle.accent(for: state))
                 } else {
                     Gauge(value: state.progress) {
                         Text("\(state.completedCount)")

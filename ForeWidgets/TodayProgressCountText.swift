@@ -19,7 +19,7 @@ struct TodayProgressCountText: View {
 
         Text("\(completed)\(total)")
             .font(font)
-            .fontWeight(.semibold)
+            .fontWeight(.bold)
             .fontDesign(.rounded)
             .monospacedDigit()
             .contentTransition(.numericText())
