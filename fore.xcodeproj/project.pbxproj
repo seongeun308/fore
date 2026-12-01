@@ -75,6 +75,7 @@
 				Shared/Models/ReminderList.swift,
 				Shared/Models/ReminderOrdering.swift,
 				Shared/Models/SmartList.swift,
+				Shared/Models/SmartListColor.swift,
 				Shared/Services/EventKitService.swift,
 				Shared/Snapshot/CompletionHoldStore.swift,
 				Shared/Snapshot/ReminderSnapshotBuilder.swift,

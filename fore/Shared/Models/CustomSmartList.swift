@@ -13,7 +13,7 @@ import Foundation
 nonisolated struct CustomSmartList: Codable, Hashable, Identifiable {
     var id: String = UUID().uuidString
     var name: String
-    var color: ColorChoice = .blue
+    var color: SmartListColor = .preset(.blue)
     /// true: 켠 조건을 모두 만족 / false: 하나라도 만족 (미리알림 앱과 같은 선택)
     var matchesAll: Bool = true
 
@@ -79,38 +79,6 @@ nonisolated struct CustomSmartList: Codable, Hashable, Identifiable {
             case .high: return "높음 (!!!)"
             case .medium: return "보통 (!!)"
             case .low: return "낮음 (!)"
-            }
-        }
-    }
-
-    /// 미리알림 앱의 목록 색과 비슷한 고정 색
-    enum ColorChoice: String, Codable, CaseIterable {
-        case red, orange, yellow, green, blue, purple, brown, gray
-
-        /// 손쉬운 사용 설명
-        var title: String {
-            switch self {
-            case .red: return "빨간색"
-            case .orange: return "주황색"
-            case .yellow: return "노란색"
-            case .green: return "초록색"
-            case .blue: return "파란색"
-            case .purple: return "보라색"
-            case .brown: return "갈색"
-            case .gray: return "회색"
-            }
-        }
-
-        var cgColor: CGColor {
-            switch self {
-            case .red: return CGColor(red: 1.0, green: 0.23, blue: 0.19, alpha: 1)
-            case .orange: return CGColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)
-            case .yellow: return CGColor(red: 1.0, green: 0.8, blue: 0.0, alpha: 1)
-            case .green: return CGColor(red: 0.2, green: 0.78, blue: 0.35, alpha: 1)
-            case .blue: return CGColor(red: 0.0, green: 0.48, blue: 1.0, alpha: 1)
-            case .purple: return CGColor(red: 0.69, green: 0.32, blue: 0.87, alpha: 1)
-            case .brown: return CGColor(red: 0.64, green: 0.52, blue: 0.37, alpha: 1)
-            case .gray: return CGColor(red: 0.56, green: 0.56, blue: 0.58, alpha: 1)
             }
         }
     }

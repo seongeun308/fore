@@ -109,6 +109,8 @@ enum ReminderSnapshotBuilder {
         let items: [ReminderItem]
         let title: String
         let accent: CGColor?
+        /// 항목 체크 원 색 — 사용자 스마트 목록은 일반 목록처럼 목록에 정한 색 하나로 칠한다 (nil이면 항목이 속한 목록 색)
+        var itemColor: CGColor?
         switch target {
         case .smart(let smartList):
             // 시간에 관한 스마트 목록은 시간순, '전체'는 메뉴바처럼 생성일 순
@@ -125,6 +127,7 @@ enum ReminderSnapshotBuilder {
                 .sorted { ReminderOrdering.isOrderedByTime(sortingKey($0), sortingKey($1), calendar: calendar) }
             title = custom.name
             accent = custom.color.cgColor
+            itemColor = accent
         case .list(let id):
             items = visible.filter { $0.listID == id }
                 .sorted { ReminderOrdering.isOrderedByCreation(sortingKey($0), sortingKey($1)) }
@@ -139,7 +142,7 @@ enum ReminderSnapshotBuilder {
                 title: String(item.title.prefix(TodayActivityAttributes.maxTitleLength)),
                 isCompleted: item.isCompleted,
                 dueTime: item.hasDueTime ? item.dueDate : nil,
-                color: rgb(from: colors[item.listID])
+                color: rgb(from: itemColor ?? colors[item.listID])
             )
         }
 

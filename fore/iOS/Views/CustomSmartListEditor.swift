@@ -7,6 +7,7 @@
 
 #if os(iOS)
 import SwiftUI
+import UIKit
 
 struct CustomSmartListEditor: View {
     /// 편집할 목록 — nil이면 새로 만든다
@@ -16,7 +17,7 @@ struct CustomSmartListEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var name: String
-    @State private var color: CustomSmartList.ColorChoice
+    @State private var color: SmartListColor
     @State private var matchesAll: Bool
 
     @State private var usesDate: Bool
@@ -106,29 +107,57 @@ struct CustomSmartListEditor: View {
         }
     }
 
+    /// 미리알림 앱처럼 색상표 12색(6열 2줄) + 직접 고르기
     private var colorPicker: some View {
-        HStack {
-            ForEach(CustomSmartList.ColorChoice.allCases, id: \.self) { choice in
-                Button {
-                    color = choice
-                } label: {
-                    Circle()
-                        .fill(Color(cgColor: choice.cgColor))
-                        .frame(width: 28, height: 28)
-                        .overlay {
-                            if choice == color {
-                                Circle().strokeBorder(.primary.opacity(0.35), lineWidth: 3)
-                                    .padding(-5)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
+        VStack(spacing: 14) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
+                ForEach(SmartListColor.Preset.allCases, id: \.self) { preset in
+                    colorDot(SmartListColor.preset(preset), title: preset.title)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(choice.title)
-                .accessibilityAddTraits(choice == color ? .isSelected : [])
+            }
+            ColorPicker(selection: customColorBinding, supportsOpacity: false) {
+                HStack(spacing: 10) {
+                    Text("직접 고르기")
+                    if case .custom = color {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(.tint)
+                            .accessibilityLabel("선택됨")
+                    }
+                }
             }
         }
         .padding(.vertical, 6)
+    }
+
+    private func colorDot(_ choice: SmartListColor, title: String) -> some View {
+        Button {
+            color = choice
+        } label: {
+            Circle()
+                .fill(Color(cgColor: choice.cgColor))
+                .frame(width: 30, height: 30)
+                .overlay {
+                    if choice == color {
+                        Circle().strokeBorder(.primary.opacity(0.35), lineWidth: 3)
+                            .padding(-5)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(choice == color ? .isSelected : [])
+    }
+
+    /// 색상 선택기에서 고른 색 — 고르면 직접 고른 색으로 저장한다
+    private var customColorBinding: Binding<Color> {
+        Binding {
+            Color(cgColor: color.cgColor)
+        } set: { newColor in
+            if let custom = SmartListColor(cgColor: UIColor(newColor).cgColor) {
+                color = custom
+            }
+        }
     }
 
     // MARK: - 조건

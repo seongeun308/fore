@@ -128,10 +128,21 @@ struct CustomSmartListTests {
     }
 
     @Test func 저장_형식이_바뀌지_않는다() throws {
-        var list = CustomSmartList(name: "운동", color: .green, matchesAll: false)
+        var list = CustomSmartList(name: "운동", color: .preset(.green), matchesAll: false)
         list.date = .withinDays(7)
         list.listIDs = ["a"]
         let data = try JSONEncoder().encode(list)
         #expect(try JSONDecoder().decode(CustomSmartList.self, from: data) == list)
+
+        // 직접 고른 색도 그대로 저장된다
+        list.color = .custom(red: 0.1, green: 0.2, blue: 0.3)
+        let customData = try JSONEncoder().encode(list)
+        #expect(try JSONDecoder().decode(CustomSmartList.self, from: customData) == list)
+    }
+
+    @Test func 처음_버전의_색_이름도_읽는다() throws {
+        let json = #"{"id":"a","name":"예전","color":"purple","matchesAll":true,"requiresLocation":false}"#
+        let list = try JSONDecoder().decode(CustomSmartList.self, from: Data(json.utf8))
+        #expect(list.color == .preset(.purple))
     }
 }

@@ -12,6 +12,8 @@ struct CustomSmartListSection: View {
 
     /// 편집 화면에 띄울 목록 — 새로 만들 때는 이름 없는 초안
     @State private var editing: EditorTarget?
+    /// 밀어서 '삭제'를 눌러 확인을 기다리는 목록
+    @State private var pendingDelete: CustomSmartList?
 
     private struct EditorTarget: Identifiable {
         let list: CustomSmartList?
@@ -41,6 +43,20 @@ struct CustomSmartListSection: View {
                 }
                 // 목록 이름은 버튼 강조색(파랑) 대신 일반 글자색으로
                 .tint(.primary)
+                // 미리알림 앱처럼 왼쪽으로 밀면 편집·삭제
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(role: .destructive) {
+                        pendingDelete = custom
+                    } label: {
+                        Label("삭제", systemImage: "trash")
+                    }
+                    Button {
+                        editing = EditorTarget(list: custom)
+                    } label: {
+                        Label("편집", systemImage: "info.circle")
+                    }
+                    .tint(.gray)
+                }
             }
             Button {
                 editing = EditorTarget(list: nil)
@@ -54,6 +70,21 @@ struct CustomSmartListSection: View {
         }
         .sheet(item: $editing) { target in
             CustomSmartListEditor(original: target.list)
+        }
+        .confirmationDialog(
+            pendingDelete.map { "'\($0.name)' 스마트 목록을 삭제할까요?" } ?? "",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { custom in
+            Button("삭제", role: .destructive) {
+                CustomSmartListStore.delete(id: custom.id)
+            }
+        } message: { _ in
+            Text("미리 알림 항목은 지워지지 않아요.")
         }
     }
 }
