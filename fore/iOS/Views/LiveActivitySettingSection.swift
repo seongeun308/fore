@@ -49,6 +49,14 @@ struct LiveActivitySettingSection: View {
                         .tag(ListSelection.smart(smartList))
                 }
             }
+            if !viewModel.customSmartLists.isEmpty {
+                Section("내 스마트 목록") {
+                    ForEach(viewModel.customSmartLists) { custom in
+                        Label(custom.name, systemImage: CustomSmartList.symbolName)
+                            .tag(ListSelection.custom(id: custom.id))
+                    }
+                }
+            }
             ForEach(viewModel.listGroups) { group in
                 Section(group.sourceTitle) {
                     ForEach(group.lists) { list in

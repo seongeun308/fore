@@ -73,6 +73,7 @@ enum ReminderSnapshotBuilder {
         lists: [ReminderList],
         reminders: [ReminderItem],
         heldCompletion: [String: Bool] = [:],
+        customLists: [CustomSmartList] = CustomSmartListStore.load(),
         now: Date
     ) -> Result {
         let calendar = Calendar.current
@@ -82,6 +83,10 @@ enum ReminderSnapshotBuilder {
         // 고른 목록이 삭제됐으면 기본값(오늘)으로 돌아간다
         var target = selection
         if case .list(let id) = selection, !lists.isEmpty, !lists.contains(where: { $0.id == id }) {
+            target = .default
+        }
+        // 사용자 스마트 목록이 삭제됐어도 기본값으로
+        if case .custom(let id) = selection, !customLists.contains(where: { $0.id == id }) {
             target = .default
         }
 
@@ -113,6 +118,13 @@ enum ReminderSnapshotBuilder {
                 : filtered.sorted { ReminderOrdering.isOrderedByTime(sortingKey($0), sortingKey($1), calendar: calendar) }
             title = smartList.title
             accent = smartList.color
+        case .custom(let id):
+            // 위에서 없는 목록은 기본값으로 바꿨으므로 여기서는 항상 있다
+            let custom = customLists.first { $0.id == id } ?? CustomSmartList(name: "")
+            items = visible.filter { custom.includes($0, todayStart: todayStart, calendar: calendar) }
+                .sorted { ReminderOrdering.isOrderedByTime(sortingKey($0), sortingKey($1), calendar: calendar) }
+            title = custom.name
+            accent = custom.color.cgColor
         case .list(let id):
             items = visible.filter { $0.listID == id }
                 .sorted { ReminderOrdering.isOrderedByCreation(sortingKey($0), sortingKey($1)) }

@@ -74,6 +74,11 @@ struct MenuBarView: View {
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, Color(cgColor: smartList.color))
                 .font(.system(size: 17))
+        case .custom:
+            Image(systemName: CustomSmartList.symbolName)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, selectedColor)
+                .font(.system(size: 17))
         case .list:
             Circle()
                 .fill(selectedColor)
@@ -96,6 +101,19 @@ struct MenuBarView: View {
                             count: viewModel.remainingCountBySmartList[smartList] ?? 0
                         )
                         .tag(ListSelection.smart(smartList))
+                    }
+                }
+                // 포어에서 만든 사용자 스마트 목록 (아이폰 설정 화면에서 만든다 — 기기마다 따로 저장)
+                if !viewModel.customSmartLists.isEmpty {
+                    Section {
+                        ForEach(viewModel.customSmartLists) { custom in
+                            listMenuItem(
+                                title: custom.name,
+                                icon: Self.symbolIcon(CustomSmartList.symbolName, color: custom.color.cgColor, title: custom.name),
+                                count: viewModel.remainingCountByCustomList[custom.id] ?? 0
+                            )
+                            .tag(ListSelection.custom(id: custom.id))
+                        }
                     }
                 }
                 ForEach(viewModel.listGroups) { group in
@@ -168,12 +186,17 @@ struct MenuBarView: View {
     }
 
     private static func smartListIcon(_ smartList: SmartList) -> NSImage {
-        let fill = NSColor(cgColor: smartList.color) ?? .gray
+        symbolIcon(smartList.symbolName, color: smartList.color, title: smartList.title)
+    }
+
+    /// 색 원 안에 흰 심볼 — 스마트 목록·사용자 스마트 목록 메뉴 아이콘
+    private static func symbolIcon(_ symbolName: String, color: CGColor, title: String) -> NSImage {
+        let fill = NSColor(cgColor: color) ?? .gray
         let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [.white, fill]))
-        guard let image = NSImage(systemSymbolName: smartList.symbolName, accessibilityDescription: smartList.title)?
+        guard let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: title)?
             .withSymbolConfiguration(config) else {
-            return colorDot(smartList.color)
+            return colorDot(color)
         }
         image.isTemplate = false
         return image
