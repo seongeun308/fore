@@ -36,7 +36,7 @@ struct ReminderRowView: View {
             // 체크 원을 목록 색으로 칠해 '전체 보기'에서도 어느 목록인지 알 수 있게 한다
             Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 15))
-                .foregroundStyle(listColor.opacity(item.isCompleted ? 0.6 : 1))
+                .foregroundStyle(listColor)
                 .frame(width: MenuBarLayout.iconWidth)
 
             titleText

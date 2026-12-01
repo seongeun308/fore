@@ -271,7 +271,10 @@ struct MenuBarView: View {
                                     isInTodaySection: entry.isTodaySection,
                                     onToggle: { await viewModel.toggleCompletion(of: item) }
                                 )
-                                Divider().padding(.leading, MenuBarLayout.textLeading)
+                                // 맨 마지막 항목은 바로 아래 '미리알림 앱 열기' 위 구분선과 겹쳐 두 줄로 보여 그리지 않는다
+                                if item.id != lastRowID {
+                                    Divider().padding(.leading, MenuBarLayout.textLeading)
+                                }
                             }
                         }
                     } header: {
@@ -315,12 +318,24 @@ struct MenuBarView: View {
         }
     }
 
-    /// 체크 원 색 — 사용자 스마트 목록은 일반 목록처럼 목록에 정한 색 하나로, 그 밖에는 항목이 속한 목록 색
+    /// 목록 맨 아래에 보이는 항목 — 마지막 구역이 접혀 있으면 nil (헤더가 맨 아래라 항목 구분선이 닿지 않는다)
+    private var lastRowID: String? {
+        guard let last = viewModel.sectionedReminders.last,
+              !collapsedSections.contains(last.id) else { return nil }
+        return last.items.last?.id
+    }
+
+    /// 체크 원 색 — 스마트 목록(오늘·예정·중요, 사용자 스마트 목록)은 미리알림 앱처럼 그 목록 색 하나로 통일한다.
+    /// '전체'는 목록별 구역으로 나뉘어 있어 항목이 속한 목록 색을 쓴다
     private func listColor(for item: ReminderItem) -> Color {
-        if case .custom = viewModel.selection {
+        switch viewModel.selection {
+        case .smart(let smartList) where smartList != .all:
             return Color(cgColor: viewModel.selectionColor)
+        case .custom:
+            return Color(cgColor: viewModel.selectionColor)
+        case .smart, .list:
+            return viewModel.color(forListID: item.listID).map { Color(cgColor: $0) } ?? .secondary
         }
-        return viewModel.color(forListID: item.listID).map { Color(cgColor: $0) } ?? .secondary
     }
 
     /// 구역 헤더 — 날짜 구역은 제목만, 목록 구역('전체')은 목록 색 점 + 목록 이름
