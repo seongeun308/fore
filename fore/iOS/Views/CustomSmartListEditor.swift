@@ -107,26 +107,30 @@ struct CustomSmartListEditor: View {
         }
     }
 
-    /// 미리알림 앱처럼 색상표 12색(6열 2줄) + 직접 고르기
+    /// 미리알림 앱의 색상표 12색(6열 2줄) + 마지막 칸에 색상 선택기
     private var colorPicker: some View {
-        VStack(spacing: 14) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
-                ForEach(SmartListColor.Preset.allCases, id: \.self) { preset in
-                    colorDot(SmartListColor.preset(preset), title: preset.title)
-                }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
+            ForEach(SmartListColor.Preset.allCases, id: \.self) { preset in
+                colorDot(SmartListColor.preset(preset), title: preset.title)
             }
-            ColorPicker(selection: customColorBinding, supportsOpacity: false) {
-                HStack(spacing: 10) {
-                    Text("직접 고르기")
-                    if case .custom = color {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(.tint)
-                            .accessibilityLabel("선택됨")
-                    }
-                }
-            }
+            customColorWell
         }
         .padding(.vertical, 6)
+    }
+
+    /// 원하는 색을 직접 고르는 칸 — 글자 없이 색상 선택기 원만 두고, 직접 고른 색이면 다른 칸처럼 테두리를 두른다
+    private var customColorWell: some View {
+        ColorPicker("색 직접 고르기", selection: customColorBinding, supportsOpacity: false)
+            .labelsHidden()
+            .frame(width: 30, height: 30)
+            .overlay {
+                if case .custom = color {
+                    Circle().strokeBorder(.primary.opacity(0.35), lineWidth: 3)
+                        .padding(-5)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(maxWidth: .infinity)
     }
 
     private func colorDot(_ choice: SmartListColor, title: String) -> some View {

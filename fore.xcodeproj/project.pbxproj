@@ -66,8 +66,10 @@
 		A1F0C0012F6B00000000000F /* Exceptions for "fore" folder in "ForeWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Shared/LiveActivity/SyncLiveActivityIntent.swift,
 				Shared/LiveActivity/TodayActivityAttributes.swift,
 				Shared/LiveActivity/ToggleReminderIntent.swift,
+				Shared/LiveActivity/WidgetToggleReminderIntent.swift,
 				Shared/Models/CustomSmartList.swift,
 				Shared/Models/CustomSmartListStore.swift,
 				Shared/Models/ListSelection.swift,

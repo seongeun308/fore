@@ -2,7 +2,7 @@
 //  SmartListColor.swift
 //  fore
 //
-//  사용자 스마트 목록의 색 — 미리알림 앱의 목록 색상표에서 고르거나, 원하는 색을 직접 고른다
+//  사용자 스마트 목록의 색 — 미리알림 앱의 목록 색상표(12색)에서 고르거나, 원하는 색을 직접 고른다
 //
 
 import CoreGraphics
@@ -13,24 +13,26 @@ nonisolated enum SmartListColor: Hashable {
     /// 직접 고른 색 (sRGB 0~1)
     case custom(red: Double, green: Double, blue: Double)
 
-    /// 미리알림 앱의 목록 색상표와 비슷한 12색 (시스템 색 값)
+    /// 미리알림 앱의 '새로운 목록' 색상표 12색 (iOS 27 순서) — 화면을 픽셀로 잰 값
+    /// 앞 7색은 iOS 26.5 시뮬레이터에서도 같았고, 나머지 5색은 iOS 27 실기기 스크린샷 기준
     enum Preset: String, CaseIterable {
-        case red, orange, yellow, green, mint, cyan, blue, indigo, purple, pink, brown, gray
+        case red, orange, yellow, green, lightBlue, blue
+        case indigo, pink, purple, brown, gray, rose
 
         var rgb: (red: Double, green: Double, blue: Double) {
             switch self {
-            case .red: return (1.0, 0.23, 0.19)
-            case .orange: return (1.0, 0.58, 0.0)
-            case .yellow: return (1.0, 0.8, 0.0)
-            case .green: return (0.2, 0.78, 0.35)
-            case .mint: return (0.0, 0.78, 0.75)
-            case .cyan: return (0.35, 0.78, 0.98)
-            case .blue: return (0.0, 0.48, 1.0)
-            case .indigo: return (0.35, 0.34, 0.84)
-            case .purple: return (0.69, 0.32, 0.87)
-            case .pink: return (1.0, 0.18, 0.33)
-            case .brown: return (0.64, 0.52, 0.37)
-            case .gray: return (0.56, 0.56, 0.58)
+            case .red: return Self.hex(0xFF3B30)
+            case .orange: return Self.hex(0xFF9500)
+            case .yellow: return Self.hex(0xFFCC00)
+            case .green: return Self.hex(0x19C759)
+            case .lightBlue: return Self.hex(0x51AAF2)
+            case .blue: return Self.hex(0x007AFF)
+            case .indigo: return Self.hex(0x5856D6)
+            case .pink: return Self.hex(0xEA4369)
+            case .purple: return Self.hex(0xC077DB)
+            case .brown: return Self.hex(0x9D8563)
+            case .gray: return Self.hex(0x5C6670)
+            case .rose: return Self.hex(0xD9A69E)
             }
         }
 
@@ -41,25 +43,37 @@ nonisolated enum SmartListColor: Hashable {
             case .orange: return "주황색"
             case .yellow: return "노란색"
             case .green: return "초록색"
-            case .mint: return "민트색"
-            case .cyan: return "하늘색"
+            case .lightBlue: return "하늘색"
             case .blue: return "파란색"
             case .indigo: return "남색"
-            case .purple: return "보라색"
             case .pink: return "분홍색"
+            case .purple: return "보라색"
             case .brown: return "갈색"
             case .gray: return "회색"
+            case .rose: return "장밋빛"
             }
+        }
+
+        private static func hex(_ value: Int) -> (red: Double, green: Double, blue: Double) {
+            (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
         }
     }
 
+    /// 예전 색상표에만 있던 색 — 저장된 값을 읽을 때 같은 색의 직접 고른 색으로 바꾼다
+    /// (indigo·pink·gray는 이름이 같은 미리알림 색으로 이어진다)
+    private static let retiredPresets: [String: (red: Double, green: Double, blue: Double)] = [
+        "mint": (0.0, 0.78, 0.75),
+        "cyan": (0.35, 0.78, 0.98),
+    ]
+
+    /// sRGB로 만든다 — `CGColor(red:green:blue:alpha:)`는 Generic RGB라 같은 값이 더 밝게 보였다 (빨강 #FF3B30 → #FF543E)
     var cgColor: CGColor {
         switch self {
         case .preset(let preset):
             let c = preset.rgb
-            return CGColor(red: c.red, green: c.green, blue: c.blue, alpha: 1)
+            return CGColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 1)
         case .custom(let red, let green, let blue):
-            return CGColor(red: red, green: green, blue: blue, alpha: 1)
+            return CGColor(srgbRed: red, green: green, blue: blue, alpha: 1)
         }
     }
 
@@ -81,7 +95,13 @@ nonisolated extension SmartListColor: Codable {
 
     init(from decoder: Decoder) throws {
         if let single = try? decoder.singleValueContainer(), let name = try? single.decode(String.self) {
-            self = .preset(Preset(rawValue: name) ?? .blue)
+            if let preset = Preset(rawValue: name) {
+                self = .preset(preset)
+            } else if let retired = Self.retiredPresets[name] {
+                self = .custom(red: retired.red, green: retired.green, blue: retired.blue)
+            } else {
+                self = .preset(.blue)
+            }
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)

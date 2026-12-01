@@ -63,7 +63,7 @@ nonisolated extension ReminderList {
     static let preview = ReminderList(
         id: "preview-list",
         title: "미리알림",
-        color: CGColor(red: 1, green: 0.23, blue: 0.19, alpha: 1) // 빨강
+        color: CGColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1) // 빨강
     )
 }
 #endif

@@ -19,20 +19,29 @@ struct TodayActivityItemRow: View {
 
     var body: some View {
         // 버튼 대신 토글 — 누르는 순간 시스템이 체크 표시를 먼저 바꿔 그려, 앱이 깨어나 저장하기를 기다리지 않는다
-        Toggle(
-            isOn: item.isCompleted,
-            intent: ToggleReminderIntent(
-                reminderID: item.id,
-                markCompleted: !item.isCompleted,
-                waitsForReorder: waitsForReorder
-            )
-        ) {
-            Text(item.title)
-                .font(Self.titleFont)
-                .lineLimit(1)
+        Group {
+            if waitsForReorder {
+                // 실시간 현황 — 포어 앱이 처리해 현황을 바로 바꾼다
+                Toggle(
+                    isOn: item.isCompleted,
+                    intent: ToggleReminderIntent(reminderID: item.id, markCompleted: !item.isCompleted, waitsForReorder: true)
+                ) { title }
+            } else {
+                // 홈 화면 위젯 — 위젯 확장이 바로 저장해 위젯이 빨리 다시 그려지고, 실시간 현황은 이어서 포어가 맞춘다
+                Toggle(
+                    isOn: item.isCompleted,
+                    intent: WidgetToggleReminderIntent(reminderID: item.id, markCompleted: !item.isCompleted)
+                ) { title }
+            }
         }
         .toggleStyle(ReminderCheckToggleStyle(checkedColor: Color(item.color)))
         .accessibilityHint(item.isCompleted ? "완료 취소" : "완료로 표시")
+    }
+
+    private var title: some View {
+        Text(item.title)
+            .font(Self.titleFont)
+            .lineLimit(1)
     }
 
     /// 빈 칸 — 항목 줄과 같은 높이를 차지하지만 보이지 않는다
