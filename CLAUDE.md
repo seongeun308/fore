@@ -4,7 +4,7 @@
 iOS 기본 미리알림(Reminders) 앱과 상호작용하는 앱.
 핵심 가치: 미리알림을 잠금화면과 맥북 메뉴바 전면(fore)에 꺼내놓는다.
 
-**타겟 플랫폼:** macOS 13+ (1단계) → iOS 16.1+ (2단계)
+**타겟 플랫폼:** macOS 26.2+ · iOS 26.2+ (배포 대상 — 빌드 설정 기준)
 **언어:** Swift 5.9+
 **UI 프레임워크:** SwiftUI
 **프로젝트 템플릿:** Multiplatform App
@@ -38,31 +38,27 @@ iOS 기본 미리알림(Reminders) 앱과 상호작용하는 앱.
 MVVM 패턴 사용
 
 ```
-Fore/
-├── Shared/                         # iOS + macOS 공유 코드
-│   ├── Models/
-│   │   ├── ReminderItem.swift
-│   │   └── ReminderList.swift
-│   ├── ViewModels/
-│   │   └── RemindersViewModel.swift
-│   └── Services/
-│       └── EventKitService.swift   # EventKit 래퍼
-│
-├── macOS/                          # macOS 전용 (1단계)
-│   ├── ForeApp+macOS.swift
-│   ├── MenuBarView.swift           # 메뉴바 UI
-│   └── MenuBarExtra+Setup.swift
-│
-└── iOS/                            # iOS 전용 (2단계)
-    ├── ForeApp+iOS.swift
-    ├── Views/
-    │   ├── ContentView.swift
-    │   └── ReminderListView.swift
-    ├── Widgets/
-    │   └── ForeWidget.swift
-    └── LiveActivity/
-        └── ForeLiveActivity.swift
+fore/                               # 앱 타깃 (macOS + iOS)
+├── foreApp.swift                   # @main — 플랫폼별 씬과 시작 작업
+├── Shared/                         # 맥·아이폰·위젯 확장 공용
+│   ├── Models/                     # ReminderItem, ReminderList, SmartList, CustomSmartList, ListSelection …
+│   ├── Services/EventKitService.swift
+│   ├── ViewModels/RemindersViewModel.swift
+│   ├── Snapshot/                   # ReminderSnapshotBuilder, CompletionHoldStore (iOS)
+│   ├── LiveActivity/               # ActivityAttributes, 체크 인텐트 (iOS, 앱+확장)
+│   └── WidgetConfiguration/        # 위젯 목록 고르기 인텐트 (iOS, 앱+확장)
+├── macOS/                          # 메뉴바 UI (MenuBarView, ReminderRowView …)
+└── iOS/
+    ├── Views/                      # 설정 화면
+    ├── LiveActivity/               # TodayActivityController, AppLifecycleObserver, 단축어
+    └── Widgets/WidgetRefresher.swift
+ForeWidgets/                        # 위젯 확장 — 실시간 현황·홈 화면 위젯 화면
+foreTests/
+docs/                               # architecture.md, platform-limitations.md
 ```
+
+- 자세한 구조와 동작은 `docs/architecture.md`에 정리돼 있다.
+- 위젯 확장에서도 쓰는 공용 파일은 `project.pbxproj`의 ForeWidgets `membershipExceptions`에 경로를 추가해야 한다.
 
 ---
 
@@ -86,7 +82,7 @@ Fore/
 ---
 
 ## macOS 메뉴바 주의사항
-- `MenuBarExtra` 사용 (macOS 13+, NSStatusItem 대신 SwiftUI 네이티브 방식)
+- `MenuBarExtra` 사용 (NSStatusItem 대신 SwiftUI 네이티브 방식)
 - `Info.plist`에 `LSUIElement: YES` 설정 → Dock 아이콘 숨김
 - Entitlements에 `com.apple.security.personal-information.calendars` 추가 필요 (EventKit)
 
@@ -94,7 +90,6 @@ Fore/
 
 ## Live Activities 주의사항 (2단계)
 - `Info.plist`에 `NSSupportsLiveActivities: YES` 필수
-- iOS 16.1+ 전용
 - `ActivityAttributes` 프로토콜 준수 필요
 - 업데이트 주기 제한 있음 — 불필요한 갱신 최소화
 
@@ -103,16 +98,16 @@ Fore/
 ## 빌드 & 테스트
 ```bash
 # macOS 빌드
-xcodebuild -scheme Fore -destination 'platform=macOS'
+xcodebuild -scheme fore -destination 'platform=macOS'
 
-# iOS 빌드 (2단계)
-xcodebuild -scheme Fore -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+# iOS 빌드
+xcodebuild -scheme fore -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 
 # 테스트
-xcodebuild test -scheme Fore -destination 'platform=macOS'
+xcodebuild test -scheme fore -destination 'platform=macOS'
 
 # 정적 분석
-xcodebuild analyze -scheme Fore
+xcodebuild analyze -scheme fore
 ```
 
 ---
