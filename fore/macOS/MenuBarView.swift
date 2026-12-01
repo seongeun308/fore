@@ -315,8 +315,12 @@ struct MenuBarView: View {
         }
     }
 
+    /// 체크 원 색 — 사용자 스마트 목록은 일반 목록처럼 목록에 정한 색 하나로, 그 밖에는 항목이 속한 목록 색
     private func listColor(for item: ReminderItem) -> Color {
-        viewModel.color(forListID: item.listID).map { Color(cgColor: $0) } ?? .secondary
+        if case .custom = viewModel.selection {
+            return Color(cgColor: viewModel.selectionColor)
+        }
+        return viewModel.color(forListID: item.listID).map { Color(cgColor: $0) } ?? .secondary
     }
 
     /// 구역 헤더 — 날짜 구역은 제목만, 목록 구역('전체')은 목록 색 점 + 목록 이름
