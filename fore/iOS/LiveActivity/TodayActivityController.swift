@@ -197,7 +197,9 @@ final class TodayActivityController {
             return
         }
 
-        guard isEnabled, areActivitiesAllowed, state.totalCount > 0 else {
+        // 할 일이 없어도 내리지 않고 '할 일이 없어요'로 띄워 둔다 — 사라지면 고장 난 것처럼 보이고,
+        // 잠든 앱은 새로 띄울 수 없어 나중에 할 일이 생겨도 다시 나타나지 못한다
+        guard isEnabled, areActivitiesAllowed else {
             await endAll()
             return
         }

@@ -55,7 +55,10 @@ struct TodayLockScreenView: View {
 
             Spacer(minLength: 8)
 
-            TodayProgressCountText(state: state)
+            // 할 일이 없으면 "0/0" 대신 비워 둔다
+            if !state.isEmpty {
+                TodayProgressCountText(state: state)
+            }
         }
     }
 
@@ -69,6 +72,18 @@ struct TodayLockScreenView: View {
     /// 항목 수와 상관없이 6칸(2열 × 3줄) 자리를 고정한다 — 항목이 적어도 머리글·항목·진행 막대 위치가 그대로다
     /// 왼쪽 열부터 위에서 아래로 채운다. 미완료 항목이 앞에 오므로 왼쪽엔 할 일, 오른쪽엔 끝낸 일이 모이기 쉽다
     private var itemGrid: some View {
+        slotGrid
+            // 할 일이 없을 때 — 빈 칸으로 같은 높이를 지키고 가운데에 안내를 둔다 (카드 크기가 바뀌지 않게)
+            .overlay {
+                if state.isEmpty {
+                    Label("할 일이 없어요", systemImage: "checkmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+    }
+
+    private var slotGrid: some View {
         let rowsPerColumn = TodayActivityAttributes.maxVisibleItems / 2
         return HStack(alignment: .top, spacing: fillsHeight ? 16 : 12) {
             ForEach(0..<2, id: \.self) { column in
@@ -126,5 +141,6 @@ struct TodayLockScreenView: View {
     TodayActivityAttributes.ContentState.previewOverflow
     TodayActivityAttributes.ContentState.previewAllDone
     TodayActivityAttributes.ContentState.previewCustomList
+    TodayActivityAttributes.ContentState.previewEmpty
 }
 #endif
