@@ -34,6 +34,8 @@ nonisolated struct TodayActivityAttributes: ActivityAttributes {
         var hiddenCount: Int { max(totalCount - items.count, 0) }
         var progress: Double { totalCount == 0 ? 0 : Double(completedCount) / Double(totalCount) }
         var isAllDone: Bool { totalCount > 0 && remainingCount == 0 }
+        /// 보여줄 할 일이 하나도 없는지 (오늘 완료한 항목도 없음)
+        var isEmpty: Bool { totalCount == 0 }
     }
 
     /// 항목 하나 — Live Activity 데이터는 4KB 제한이 있어 필요한 값만 담는다

@@ -40,6 +40,9 @@ extension TodayActivityAttributes.ContentState {
         items: sampleItems.filter { $0.color == green }, totalCount: 2, completedCount: 2
     )
 
+    /// 할 일이 없을 때 — 현황은 내리지 않고 안내를 띄운다
+    static let previewEmpty = today(items: [], totalCount: 0, completedCount: 0)
+
     static let previewAllDone = today(
         items: sampleItems.map { item in
             var item = item

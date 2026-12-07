@@ -24,12 +24,14 @@ struct TodayLiveActivity: Widget {
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    TodayProgressCountText(state: state)
-                        .padding(.trailing, 4)
+                    if !state.isEmpty {
+                        TodayProgressCountText(state: state)
+                            .padding(.trailing, 4)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(state.isAllDone ? "모두 끝냈어요" : "\(state.remainingCount)개 남았어요")
+                        Text(state.isEmpty ? "할 일이 없어요" : state.isAllDone ? "모두 끝냈어요" : "\(state.remainingCount)개 남았어요")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         ProgressView(value: state.progress)
@@ -45,7 +47,12 @@ struct TodayLiveActivity: Widget {
                     .contentTransition(.symbolEffect(.replace))
             } compactTrailing: {
                 // "완료"는 "5/6"과 폭이 비슷해 상태가 바뀌어도 아일랜드 너비가 거의 그대로다
-                if state.isAllDone {
+                if state.isEmpty {
+                    Text("없음")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.secondary)
+                } else if state.isAllDone {
                     Text("완료")
                         .font(.caption)
                         .fontWeight(.semibold)
@@ -54,7 +61,10 @@ struct TodayLiveActivity: Widget {
                     TodayProgressCountText(state: state, font: .caption)
                 }
             } minimal: {
-                if state.isAllDone {
+                if state.isEmpty {
+                    Image(systemName: "checklist")
+                        .foregroundStyle(TodayActivityStyle.accent(for: state))
+                } else if state.isAllDone {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(TodayActivityStyle.accent(for: state))
                 } else {
@@ -76,6 +86,7 @@ struct TodayLiveActivity: Widget {
     TodayLiveActivity()
 } contentStates: {
     TodayActivityAttributes.ContentState.previewInProgress
+    TodayActivityAttributes.ContentState.previewEmpty
 }
 
 #Preview("다이내믹 아일랜드 축소", as: .dynamicIsland(.compact), using: TodayActivityAttributes()) {
